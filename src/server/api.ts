@@ -15,18 +15,25 @@ export class ApiError extends Error {
 export const notFound = (what: string) =>
   new ApiError(404, "not_found", `That ${what} no longer exists.`);
 
+/** Postgres can't store or look up text with a null character in it. */
+export const isUnstorable = (text: string) => text.includes("\0");
+
 type Handler<Params> = (request: Request, params: Params) => Promise<unknown>;
 
 /**
  * Wraps an endpoint so every one answers the same way:
  * `{ data }` when it works, `{ error: { code, message } }` when it doesn't.
  */
-export function endpoint<Params = Record<string, never>>(
-  handler: Handler<Params>,
-) {
+export function endpoint<
+  Params extends Record<string, string> = Record<string, never>,
+>(handler: Handler<Params>) {
   return async (request: Request, context: { params: Promise<Params> }) => {
     try {
-      const data = await handler(request, await context.params);
+      const params = await context.params;
+      // Addresses without a variable part have no params at all.
+      if (Object.values(params ?? {}).some(isUnstorable))
+        throw notFound("page");
+      const data = await handler(request, params);
       return Response.json({ data: data ?? null });
     } catch (error) {
       return errorResponse(error);

@@ -18,7 +18,11 @@ const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Choose a time.");
 const note = z
   .string()
   .trim()
-  .max(MAX_NOTE_LENGTH, `Keep notes under ${MAX_NOTE_LENGTH} characters.`);
+  .max(MAX_NOTE_LENGTH, `Keep notes under ${MAX_NOTE_LENGTH} characters.`)
+  .refine(
+    (text) => !text.includes("\0"),
+    "That note has a character we can't save.",
+  );
 
 export const bookSessionSchema = z.strictObject({
   kind: z.enum(SessionKind),
