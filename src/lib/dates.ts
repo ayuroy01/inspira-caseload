@@ -46,3 +46,39 @@ export function makeIsoDate(
     date.getUTCDate() === day;
   return isReal ? toIsoDate(date) : null;
 }
+
+/** The moment a wall-clock time happens in a time zone, clock changes included. */
+export function zonedDateTime(
+  day: IsoDate,
+  time: string,
+  timeZone: string,
+): Date {
+  const asIfUtc = new Date(`${day}T${time}:00.000Z`).getTime();
+  const firstGuess = asIfUtc - offsetAt(asIfUtc, timeZone);
+  // Near a clock change the first guess can land on the wrong side of it.
+  return new Date(asIfUtc - offsetAt(firstGuess, timeZone));
+}
+
+function offsetAt(moment: number, timeZone: string): number {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      hourCycle: "h23",
+      year: "numeric",
+      month: "numeric",
+      day: "numeric",
+      hour: "numeric",
+      minute: "numeric",
+    })
+      .formatToParts(moment)
+      .map(({ type, value }) => [type, Number(value)]),
+  );
+  const wallClock = Date.UTC(
+    parts.year ?? 0,
+    (parts.month ?? 1) - 1,
+    parts.day,
+    parts.hour,
+    parts.minute,
+  );
+  return wallClock - Math.floor(moment / 60_000) * 60_000;
+}
