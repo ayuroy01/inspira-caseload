@@ -1,0 +1,80 @@
+import "server-only";
+import { z } from "zod";
+
+/** A problem worth telling the visitor about, in words they can use. */
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+export const notFound = (what: string) =>
+  new ApiError(404, "not_found", `That ${what} no longer exists.`);
+
+type Handler<Params> = (request: Request, params: Params) => Promise<unknown>;
+
+/**
+ * Wraps an endpoint so every one answers the same way:
+ * `{ data }` when it works, `{ error: { code, message } }` when it doesn't.
+ */
+export function endpoint<Params = Record<string, never>>(
+  handler: Handler<Params>,
+) {
+  return async (request: Request, context: { params: Promise<Params> }) => {
+    try {
+      const data = await handler(request, await context.params);
+      return Response.json({ data: data ?? null });
+    } catch (error) {
+      return errorResponse(error);
+    }
+  };
+}
+
+function errorResponse(error: unknown): Response {
+  const reply = (status: number, code: string, message: string) =>
+    Response.json({ error: { code, message } }, { status });
+
+  if (error instanceof ApiError) {
+    return reply(error.status, error.code, error.message);
+  }
+  if (error instanceof z.ZodError) {
+    const message = error.issues[0]?.message ?? "Check what you entered.";
+    return reply(400, "invalid_input", message);
+  }
+  // Details stay in the server log.
+  console.error(error);
+  return reply(500, "server_error", "Something went wrong. Please try again.");
+}
+
+const MAX_BODY_BYTES = 10_000;
+
+/** Reads a small JSON body and checks it against a schema. */
+export async function readBody<Schema extends z.ZodType>(
+  request: Request,
+  schema: Schema,
+): Promise<z.infer<Schema>> {
+  // Browsers can't send this type from another site without asking first.
+  if (!request.headers.get("content-type")?.startsWith("application/json")) {
+    throw new ApiError(415, "not_json", "Send JSON.");
+  }
+  if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY_BYTES) {
+    throw tooLarge();
+  }
+  const text = await request.text();
+  if (text.length > MAX_BODY_BYTES) throw tooLarge();
+
+  let body: unknown;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    throw new ApiError(400, "not_json", "Send JSON.");
+  }
+  return schema.parse(body);
+}
+
+const tooLarge = () =>
+  new ApiError(413, "too_large", "That's too much text to save at once.");
