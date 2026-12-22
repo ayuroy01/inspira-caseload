@@ -20,8 +20,11 @@ import {
 
 const level = (rule: Rule, snapshot: StudentSnapshot) =>
   rule(snapshot, TODAY)[0]?.level ?? "none";
-const reason = (rule: Rule, snapshot: StudentSnapshot) =>
-  rule(snapshot, TODAY)[0]?.reason;
+/** The headline and the detail, as they read on the card. */
+const reason = (rule: Rule, snapshot: StudentSnapshot) => {
+  const flag = rule(snapshot, TODAY)[0];
+  return [flag?.reason, flag?.detail].filter(Boolean).join(" ");
+};
 
 describe("deadline at risk", () => {
   const withWork = (due: number, changes = {}) => {
@@ -58,10 +61,10 @@ describe("deadline at risk", () => {
 
   it("explains itself", () => {
     expect(reason(deadlineAtRisk, withWork(-2))).toBe(
-      "Secondary was due 2 days ago. Essay not finished.",
+      "Secondary was due 2 days ago. Not finished: Essay.",
     );
     expect(reason(deadlineAtRisk, withWork(1))).toBe(
-      "Secondary is due tomorrow. Essay not finished.",
+      "Secondary is due tomorrow. Not finished: Essay.",
     );
   });
 });
@@ -82,7 +85,7 @@ describe("wording", () => {
       ],
     });
     expect(reason(recordsDisagree, snapshot)).toBe(
-      "2 versions of clinical hours: about 350 (email) or 600 (spreadsheet).",
+      "2 versions of clinical hours. about 350 (email) or 600 (spreadsheet).",
     );
   });
 });
@@ -192,7 +195,7 @@ describe("gone quiet", () => {
       ],
     });
     expect(reason(goneQuiet, snapshot)).toBe(
-      "Last session was 50 days ago, missed the one after. Nothing booked.",
+      "Last session was 50 days ago. Missed the one after. Nothing booked.",
     );
   });
 
@@ -213,7 +216,7 @@ describe("MCAT plan", () => {
   it("asks for a date when there is no score and no plan", () => {
     expect(level(mcatPlan, noScore())).toBe("soon");
     expect(reason(mcatPlan, noScore("sometime in spring"))).toBe(
-      'No MCAT score or test date, and applications open around May 28, 2027. They said "sometime in spring".',
+      'No MCAT score or test date yet. Applications open around May 28, 2027. They said "sometime in spring".',
     );
   });
 
@@ -251,7 +254,7 @@ describe("records", () => {
       ],
     });
     expect(reason(recordsDisagree, snapshot)).toBe(
-      "2 versions of GPA: 3.52 (official record) or 3.8 (intake form).",
+      "2 versions of GPA. 3.52 (official record) or 3.8 (intake form).",
     );
   });
 

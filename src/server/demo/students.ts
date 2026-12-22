@@ -384,12 +384,12 @@ export function demoStudents(calendar: DemoCalendar): DemoStudent[] {
       deadlines: [
         {
           kind: "OTHER",
-          title: "Waitlist update letter to University of Rochester",
+          title: "Update letter to Rochester",
           due: 4,
           tasks: [
             {
               kind: "OTHER",
-              title: "Draft of waitlist update letter",
+              title: "First draft of the letter",
               due: -1,
             },
           ],
@@ -537,24 +537,24 @@ export function demoStudents(calendar: DemoCalendar): DemoStudent[] {
       deadlines: [
         {
           kind: "SECONDARY_APPLICATION",
-          title: "Secondary application, Rosalind Franklin University",
+          title: "Rosalind Franklin secondary application",
           due: -2,
           tasks: [
             {
               kind: "SECONDARY_ESSAY",
-              title: "Rosalind Franklin secondary essays",
+              title: "Rosalind Franklin essays",
               due: -6,
             },
           ],
         },
         {
           kind: "SECONDARY_APPLICATION",
-          title: "Secondary application, Creighton University",
+          title: "Creighton secondary application",
           due: 16,
           tasks: [
             {
               kind: "SECONDARY_ESSAY",
-              title: "Creighton secondary essays",
+              title: "Creighton essays",
               due: 8,
             },
           ],
@@ -600,12 +600,12 @@ export function demoStudents(calendar: DemoCalendar): DemoStudent[] {
       deadlines: [
         {
           kind: "SECONDARY_APPLICATION",
-          title: "Secondary application, Eastern Virginia Medical School",
+          title: "Eastern Virginia secondary application",
           due: 13,
           tasks: [
             {
               kind: "SECONDARY_ESSAY",
-              title: "Eastern Virginia secondary essays",
+              title: "Eastern Virginia essays",
               due: 7,
             },
           ],
@@ -1075,7 +1075,7 @@ export function demoStudents(calendar: DemoCalendar): DemoStudent[] {
           tasks: [
             {
               kind: "MCAT_PLAN",
-              title: "Score report from last full practice test",
+              title: "Latest practice test score",
               due: -2,
             },
           ],

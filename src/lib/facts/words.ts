@@ -26,7 +26,7 @@ export function fieldInSentence(field: FactField): string {
     : name.charAt(0).toLowerCase() + name.slice(1);
 }
 
-/** "3.52 (official record)" */
+/** "3.52 (official record)", exactly as it was written. */
 export function inTheirWords(fact: FactRecord): string {
   return `${fact.rawText} (${SOURCE_NAMES[fact.source]})`;
 }

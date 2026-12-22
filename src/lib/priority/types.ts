@@ -60,7 +60,10 @@ export type Flag = {
   /** Stays the same while the problem is the same. Used by snooze. */
   key: string;
   level: FlagLevel;
+  /** The short version, enough on its own. */
   reason: string;
+  /** What's behind it, if there's more to say. */
+  detail?: string;
   nextStep: NextStep;
   /** The outside date this is about, if there is one. Sets the order. */
   deadline: IsoDate | null;

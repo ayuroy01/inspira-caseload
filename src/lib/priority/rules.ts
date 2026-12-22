@@ -36,13 +36,14 @@ export function deadlineAtRisk(
     if (daysLeft > T.deadlineSoonDays) return [];
 
     const unfinished = openTasksFor(student, deadline);
-    const flag = (level: FlagLevel, reason: string): Flag => ({
+    const flag = (level: FlagLevel, reason: string, detail?: string): Flag => ({
       key: `deadline:${deadline.id}`,
       level,
       reason,
+      detail,
       nextStep:
         unfinished.length > 0
-          ? { label: "Check the unfinished work", action: "update-tasks" }
+          ? { label: "See what's missing", action: "update-tasks" }
           : { label: "Check how it went", action: "open-student" },
       deadline: deadline.dueOn,
     });
@@ -51,13 +52,14 @@ export function deadlineAtRisk(
     const due = deadline.kind === "MCAT" ? "" : "due ";
 
     if (unfinished.length > 0) {
-      const work = `${listOf(unfinished.map((task) => task.title))} not finished`;
+      const work = `Not finished: ${listOf(unfinished.map((task) => task.title))}.`;
       return daysLeft < 0
-        ? [flag("now", `${deadline.title} was due ${when}. ${work}.`)]
+        ? [flag("now", `${deadline.title} was due ${when}.`, work)]
         : [
             flag(
               daysLeft <= T.deadlineNowDays ? "now" : "soon",
-              `${deadline.title} is ${due}${when}. ${work}.`,
+              `${deadline.title} is ${due}${when}.`,
+              work,
             ),
           ];
     }
@@ -67,8 +69,9 @@ export function deadlineAtRisk(
       flag(
         "soon",
         daysLeft < 0
-          ? `${deadline.title} was ${when}. Not marked as done.`
+          ? `${deadline.title} was ${when}.`
           : `${deadline.title} is ${due}${when}.`,
+        daysLeft < 0 ? "Not marked as done." : undefined,
       ),
     ];
   });
@@ -88,7 +91,8 @@ export function interviewWithoutPractice(
         {
           key: `interview-done:${interview.id}`,
           level: "soon",
-          reason: `${interview.title} was ${relativeDay(interview.dueOn, today)}. No word yet on how it went.`,
+          reason: `${interview.title} was ${relativeDay(interview.dueOn, today)}.`,
+          detail: "No word yet on how it went.",
           nextStep: { label: "Ask how it went", action: "open-student" },
           deadline: null,
         },
@@ -108,7 +112,8 @@ export function interviewWithoutPractice(
       {
         key: `interview:${interview.id}`,
         level: daysLeft <= T.interviewNowDays ? "now" : "soon",
-        reason: `${interview.title} is ${relativeDay(interview.dueOn, today)}. No practice interview booked.`,
+        reason: `${interview.title} is ${relativeDay(interview.dueOn, today)}.`,
+        detail: "No practice interview booked.",
         nextStep: {
           label: "Book a practice interview",
           action: "book-session",
@@ -147,9 +152,9 @@ export function lateTasks(student: StudentSnapshot, today: IsoDate): Flag[] {
         .sort()
         .join(",")}`,
       level: latest.daysLate > T.taskNowAfterDaysLate ? "now" : "soon",
-      reason:
-        `${latest.title}: ${countOf(latest.daysLate, "day")} late.` +
-        (others > 0 ? ` ${countOf(others, "other task")} also late.` : ""),
+      reason: `${latest.title}: ${countOf(latest.daysLate, "day")} late.`,
+      detail:
+        others > 0 ? `${countOf(others, "other task")} also late.` : undefined,
       nextStep: { label: "Agree a new date", action: "update-tasks" },
       deadline: null,
     },
@@ -163,11 +168,12 @@ export function goneQuiet(student: StudentSnapshot, today: IsoDate): Flag[] {
   );
   if (hasBooking) return [];
 
-  const flag = (level: FlagLevel, reason: string): Flag[] => [
+  const flag = (level: FlagLevel, reason: string, detail: string): Flag[] => [
     {
       key: "quiet",
       level,
       reason,
+      detail,
       nextStep: {
         label: "Book a check-in",
         action: "book-session",
@@ -178,7 +184,7 @@ export function goneQuiet(student: StudentSnapshot, today: IsoDate): Flag[] {
   ];
 
   const last = lastSessionDay(student);
-  if (!last) return flag("soon", "No sessions so far and none booked.");
+  if (!last) return flag("soon", "No sessions so far.", "Nothing booked.");
   const days = daysBetween(last, today);
   if (days < T.quietSoonDays) return [];
 
@@ -187,7 +193,8 @@ export function goneQuiet(student: StudentSnapshot, today: IsoDate): Flag[] {
   );
   return flag(
     days >= T.quietNowDays ? "now" : "soon",
-    `Last session was ${days} days ago${missed ? ", missed the one after" : ""}. Nothing booked.`,
+    `Last session was ${days} days ago.`,
+    missed ? "Missed the one after. Nothing booked." : "Nothing booked.",
   );
 }
 
@@ -202,11 +209,17 @@ export function mcatPlan(student: StudentSnapshot, today: IsoDate): Flag[] {
 
   const applicationsOpen = submissionsOpen(student.cycleYear);
   const daysLeft = daysBetween(today, applicationsOpen);
-  const flag = (level: FlagLevel, reason: string, label: string): Flag[] => [
+  const flag = (
+    level: FlagLevel,
+    reason: string,
+    detail: string,
+    label: string,
+  ): Flag[] => [
     {
       key: "mcat",
       level,
       reason,
+      detail,
       nextStep: { label, action: "open-student" },
       deadline: null,
     },
@@ -220,7 +233,8 @@ export function mcatPlan(student: StudentSnapshot, today: IsoDate): Flag[] {
         : "";
     return flag(
       daysLeft <= T.mcatNowDays ? "now" : "soon",
-      `No MCAT score or test date, and applications open around ${shortDate(applicationsOpen, today)}.${said}`,
+      "No MCAT score or test date yet.",
+      `Applications open around ${shortDate(applicationsOpen, today)}.${said}`,
       "Settle on a test date",
     );
   }
@@ -229,14 +243,16 @@ export function mcatPlan(student: StudentSnapshot, today: IsoDate): Flag[] {
   if (daysBetween(testDay, today) > T.mcatScoreExpectedAfterDays) {
     return flag(
       "soon",
-      `MCAT was ${relativeDay(testDay, today)}, but there's no score on file.`,
+      `MCAT was ${relativeDay(testDay, today)}.`,
+      "No score on file yet.",
       "Ask for the score",
     );
   }
   if (testDay > applicationsOpen) {
     return flag(
       "soon",
-      `MCAT is planned for ${shortDate(testDay, today)}, after applications open.`,
+      `MCAT is planned for ${shortDate(testDay, today)}.`,
+      `That's after applications open, around ${shortDate(applicationsOpen, today)}.`,
       "Check the timing",
     );
   }
@@ -256,8 +272,9 @@ export function recordsDisagree(student: StudentSnapshot): Flag[] {
     {
       key: `disagree:${conflicts.map(({ field }) => field).join(",")}`,
       level: "soon",
-      reason:
-        `${versions.length} versions of ${fieldInSentence(first.field)}: ${versions.map(inTheirWords).join(" or ")}.` +
+      reason: `${versions.length} versions of ${fieldInSentence(first.field)}.`,
+      detail:
+        `${versions.map(inTheirWords).join(" or ")}.` +
         (others > 0 ? ` ${countOf(others, "other detail")} to check too.` : ""),
       nextStep: { label: "Pick the right one", action: "open-student" },
       deadline: null,
@@ -281,7 +298,8 @@ export function missingBasics(student: StudentSnapshot): Flag[] {
     {
       key: "missing",
       level: "soon",
-      reason: `Not enough on file to judge. Missing ${listOf(missing)}.`,
+      reason: "Not enough on file to judge.",
+      detail: `Missing ${listOf(missing)}.`,
       nextStep: { label: "Fill in the basics", action: "open-student" },
       deadline: null,
     },
