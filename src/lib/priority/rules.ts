@@ -44,7 +44,11 @@ export function deadlineAtRisk(
       nextStep:
         unfinished.length > 0
           ? { label: "See what's missing", action: "update-tasks" }
-          : { label: "Check how it went", action: "open-student" },
+          : {
+              label: "Check how it went",
+              action: "open-student",
+              section: "deadlines",
+            },
       deadline: deadline.dueOn,
     });
     const when = relativeDay(deadline.dueOn, today);
@@ -93,7 +97,11 @@ export function interviewWithoutPractice(
           level: "soon",
           reason: `${interview.title} was ${relativeDay(interview.dueOn, today)}.`,
           detail: "No word yet on how it went.",
-          nextStep: { label: "Ask how it went", action: "open-student" },
+          nextStep: {
+            label: "Ask how it went",
+            action: "open-student",
+            section: "deadlines",
+          },
           deadline: null,
         },
       ];
@@ -220,7 +228,7 @@ export function mcatPlan(student: StudentSnapshot, today: IsoDate): Flag[] {
       level,
       reason,
       detail,
-      nextStep: { label, action: "open-student" },
+      nextStep: { label, action: "open-student", section: "numbers" },
       deadline: null,
     },
   ];
@@ -276,7 +284,11 @@ export function recordsDisagree(student: StudentSnapshot): Flag[] {
       detail:
         `${versions.map(inTheirWords).join(" or ")}.` +
         (others > 0 ? ` ${countOf(others, "other detail")} to check too.` : ""),
-      nextStep: { label: "Pick the right one", action: "open-student" },
+      nextStep: {
+        label: "Pick the right one",
+        action: "open-student",
+        section: "numbers",
+      },
       deadline: null,
     },
   ];
@@ -300,7 +312,11 @@ export function missingBasics(student: StudentSnapshot): Flag[] {
       level: "soon",
       reason: "Not enough on file to judge.",
       detail: `Missing ${listOf(missing)}.`,
-      nextStep: { label: "Fill in the basics", action: "open-student" },
+      nextStep: {
+        label: "Fill in the basics",
+        action: "open-student",
+        section: "numbers",
+      },
       deadline: null,
     },
   ];

@@ -53,7 +53,12 @@ export type FlagLevel = "now" | "soon";
 export type NextStep =
   | { label: string; action: "book-session"; sessionKind: SessionKind }
   | { label: string; action: "update-tasks" }
-  | { label: string; action: "open-student" };
+  | {
+      label: string;
+      action: "open-student";
+      /** The part of the student page that settles it. */
+      section: "deadlines" | "numbers";
+    };
 
 /** One reason a student needs attention, in words the counselor can act on. */
 export type Flag = {

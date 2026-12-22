@@ -37,7 +37,7 @@ export function StudentActions({
         <Button
           className="grow px-2"
           disabled={isBusy}
-          aria-label={`Mark ${student.name} as reviewed`}
+          aria-label={`Mark reviewed: ${student.name}`}
           onClick={() =>
             void run(
               reviewAction(student, {}, `${student.firstName} is reviewed.`),
@@ -108,7 +108,10 @@ function NextStepButton({
 }) {
   if (step.action === "open-student") {
     return (
-      <Link href={`/students/${studentId}`} className={buttonLook("primary")}>
+      <Link
+        href={`/students/${studentId}#${step.section}`}
+        className={buttonLook("primary")}
+      >
         {step.label}
       </Link>
     );
