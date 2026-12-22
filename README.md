@@ -4,9 +4,100 @@ A weekly review tool for medical school admissions counselors. One counselor
 guides 30–40 applicants and has about 20 minutes a week to decide who needs
 attention first. Caseload answers that, and says why.
 
-> In progress. The data is in place; the weekly review screen comes next.
+**Live demo: https://inspira-caseload.vercel.app** (no login)
 
-All student data is fictional.
+![The weekly review on a computer and a phone](docs/this-week.png)
+
+All student data is fictional. The demo is shared, so other visitors' changes
+show up. "Reset the demo now" at the bottom of every page starts it fresh, and
+it resets itself every night.
+
+## What it does
+
+- **This week** sorts everyone into three groups: needs you now, keep an eye on,
+  and on track. Each student comes with the reason in plain words and one
+  suggested next step: book a session, see what's missing, or settle a detail.
+- **Mark reviewed, add a note or snooze** a student, and watch the week's
+  progress. Every one of these can be undone.
+- **A student's page** has their tasks, deadlines, sessions and numbers, and
+  asks "which is right?" when two sources disagree.
+- **All students** can be searched, filtered and sorted, for example by longest
+  since a session.
+
+## Who needs attention first
+
+Seven small rules each look for one kind of problem. A rule gives a reason, a
+next step and one of two levels.
+
+| Rule                                     | Needs you now           | Keep an eye on         |
+| ---------------------------------------- | ----------------------- | ---------------------- |
+| Deadline with unfinished work            | Passed, or in 7 days    | In 21 days             |
+| Interview with no practice interview     | In 14 days              | In 21 days             |
+| Late task                                | Over 7 days late        | 1 to 7 days late       |
+| No session lately, and nothing booked    | 6 weeks                 | 3 weeks                |
+| No MCAT score, and no workable test date | Applications in 90 days | Applications in a year |
+| Sources disagree about a detail          |                         | Always                 |
+| Two or more basics missing               |                         | Always                 |
+
+The most serious reason decides the group, and three smaller reasons together
+count as a serious one. Inside a group, the nearest deadline comes first.
+
+There is no score. "Personal statement is 12 days late" tells a counselor what
+to do. "Risk: 73" doesn't, and if it's wrong, nobody can see why.
+
+A snoozed student comes back early if a new urgent reason appears.
+
+The rules are plain functions in
+[`src/lib/priority/rules.ts`](src/lib/priority/rules.ts), and every number is in
+[`thresholds.ts`](src/lib/priority/thresholds.ts). To add a rule, write one
+function and add it to the list. The screens need no changes.
+
+## Messy data
+
+Student details come from forms, emails, a spreadsheet and session notes, so
+they are often missing, out of date or contradictory. Each one is stored in the
+writer's own words with its source and date, and never overwritten.
+
+- **Which value is used:** the one the counselor confirmed, otherwise the newest
+  one that can be read.
+- **When sources disagree:** both are shown, and the counselor picks.
+- **When the text is unclear:** "sometime in spring" stays as written. The app
+  doesn't guess.
+- **When too little is known:** the student is never shown as on track.
+
+The logic is in [`src/lib/facts`](src/lib/facts). The 36 demo students are in
+[`src/server/demo`](src/server/demo), with dates counted from today so the demo
+stays current.
+
+## Design decisions
+
+The counselor has 20 minutes, so:
+
+- **A list, not a dashboard.** Charts need interpreting. A list says who's next.
+- **The reason is on the card.** Most decisions need no extra click.
+- **Undo instead of "are you sure?"** It's faster, and mistakes cost nothing.
+- **Progress is saved.** An interrupted review picks up where it stopped.
+- **Three screens.** One sharp weekly review beats many shallow features.
+- **Everyday words.** Color never carries meaning on its own.
+- **Phones get the same features** in one column, with large buttons.
+
+## How it's built
+
+Next.js and React, TypeScript, PostgreSQL with Prisma, Tailwind CSS, Vitest and
+Playwright. Hosted on Vercel with a Neon database.
+
+| Folder           | What's there                                                    |
+| ---------------- | --------------------------------------------------------------- |
+| `src/app`        | Pages and REST endpoints                                        |
+| `src/components` | The interface                                                   |
+| `src/lib`        | Rules, messy-data handling and dates. No database, easy to test |
+| `src/server`     | Database reads, changes and demo data                           |
+| `prisma`         | Schema, migrations and seed script                              |
+| `tests`          | Unit, database and browser tests                                |
+
+Every endpoint checks its input with zod and answers `{ data }` or
+`{ error: { code, message } }`. Pages carry a content security policy, so the
+browser runs only this app's own scripts.
 
 ## Run it locally
 
@@ -35,22 +126,19 @@ Open http://localhost:3000.
 
 GitHub Actions runs all of these on every push.
 
-## Messy data
+## Known limitations
 
-Student details come from forms, emails, a spreadsheet and session notes, so
-they are often missing, out of date or contradictory. Each one is stored in the
-writer's own words with its source and date, and never overwritten.
+- **No login, one counselor.** Right for an open demo. Real student records
+  would need accounts first.
+- **The cutoffs are informed guesses.** They need testing with real counselors.
+- **Profiles can't be edited.** The app covers the weekly review, not data entry.
+- **Booking only saves the session here.** It doesn't message the student.
+- **Two people editing at once:** the last change wins.
+- **The whole caseload is ranked on every visit.** That's quick for one
+  counselor's list, but thousands of students would need stored results.
 
-- **Which value is used:** the one the counselor confirmed, otherwise the newest
-  one that can be read.
-- **When sources disagree:** both are kept and the field is marked as a conflict.
-- **When the text is unclear:** "sometime in spring" stays as written. The app
-  doesn't guess.
+## Next
 
-The logic is in `src/lib/facts`. The 36 demo students are in `src/server/demo`,
-with dates counted from today so the demo never goes stale.
-
-## Built with
-
-Next.js, TypeScript, PostgreSQL, Prisma, Tailwind CSS, Vitest and Playwright.
-Hosted on Vercel with a Neon database.
+Editing profiles and importing a spreadsheet, then optional AI feedback on AMCAS
+experience descriptions. It would point out strengths, gaps and questions to
+ask, and never affect who comes first.
