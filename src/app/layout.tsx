@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { Figtree } from "next/font/google";
+import { connection } from "next/server";
+import { SiteFooter } from "@/components/shell/site-footer";
 import { SiteHeader } from "@/components/shell/site-header";
 import { ActionProvider } from "@/components/ui/action-provider";
 import "./globals.css";
@@ -11,7 +13,11 @@ export const metadata: Metadata = {
   description: "A weekly review for medical school admissions counselors.",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  // Builds every page on request, so its scripts carry that request's code
+  // from src/proxy.ts.
+  await connection();
+
   return (
     <html lang="en" className={figtree.variable}>
       <body className="bg-page font-sans text-ink antialiased">
@@ -25,10 +31,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <SiteHeader />
           <main
             id="main"
-            className="mx-auto max-w-4xl px-4 pt-6 pb-28 sm:pt-10"
+            className="mx-auto max-w-4xl px-4 pt-6 pb-12 sm:pt-10"
           >
             {children}
           </main>
+          <SiteFooter />
         </ActionProvider>
       </body>
     </html>
