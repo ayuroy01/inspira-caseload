@@ -1,0 +1,309 @@
+import { addDays, daysBetween, type IsoDate } from "@/lib/dates";
+import type { FactField } from "@/lib/facts/types";
+import { fieldInSentence, inTheirWords } from "@/lib/facts/words";
+import { countOf, listOf, relativeDay, shortDate } from "@/lib/words";
+import { THRESHOLDS as T } from "./thresholds";
+import type {
+  Flag,
+  FlagLevel,
+  Rule,
+  SnapshotDeadline,
+  StudentSnapshot,
+} from "./types";
+
+/**
+ * The rules, most serious first. To add one, write a function that returns
+ * flags and put it in this list.
+ */
+export const RULES: Rule[] = [
+  deadlineAtRisk,
+  interviewWithoutPractice,
+  lateTasks,
+  goneQuiet,
+  mcatPlan,
+  recordsDisagree,
+  missingBasics,
+];
+
+/** A school or testing deadline is close, or gone, and work isn't finished. */
+export function deadlineAtRisk(
+  student: StudentSnapshot,
+  today: IsoDate,
+): Flag[] {
+  return student.deadlines.flatMap((deadline): Flag[] => {
+    if (deadline.isDone || deadline.kind === "INTERVIEW") return [];
+    const daysLeft = daysBetween(today, deadline.dueOn);
+    if (daysLeft > T.deadlineSoonDays) return [];
+
+    const unfinished = openTasksFor(student, deadline);
+    const flag = (level: FlagLevel, reason: string): Flag => ({
+      key: `deadline:${deadline.id}`,
+      level,
+      reason,
+      nextStep:
+        unfinished.length > 0
+          ? { label: "Check the unfinished work", action: "update-tasks" }
+          : { label: "Check how it went", action: "open-student" },
+      deadline: deadline.dueOn,
+    });
+    const when = relativeDay(deadline.dueOn, today);
+    // A test happens on its day; everything else is due by it.
+    const due = deadline.kind === "MCAT" ? "" : "due ";
+
+    if (unfinished.length > 0) {
+      const work = `${listOf(unfinished.map((task) => task.title))} not finished`;
+      return daysLeft < 0
+        ? [flag("now", `${deadline.title} was due ${when}. ${work}.`)]
+        : [
+            flag(
+              daysLeft <= T.deadlineNowDays ? "now" : "soon",
+              `${deadline.title} is ${due}${when}. ${work}.`,
+            ),
+          ];
+    }
+    // Nothing is known to be unfinished, so a reminder is enough.
+    if (daysLeft > T.deadlineNowDays) return [];
+    return [
+      flag(
+        "soon",
+        daysLeft < 0
+          ? `${deadline.title} was ${when}. Not marked as done.`
+          : `${deadline.title} is ${due}${when}.`,
+      ),
+    ];
+  });
+}
+
+/** An interview is coming and no practice interview is booked or recent. */
+export function interviewWithoutPractice(
+  student: StudentSnapshot,
+  today: IsoDate,
+): Flag[] {
+  return student.deadlines.flatMap((interview): Flag[] => {
+    if (interview.isDone || interview.kind !== "INTERVIEW") return [];
+    const daysLeft = daysBetween(today, interview.dueOn);
+
+    if (daysLeft < 0) {
+      return [
+        {
+          key: `interview-done:${interview.id}`,
+          level: "soon",
+          reason: `${interview.title} was ${relativeDay(interview.dueOn, today)}. No word yet on how it went.`,
+          nextStep: { label: "Ask how it went", action: "open-student" },
+          deadline: null,
+        },
+      ];
+    }
+    if (daysLeft > T.interviewSoonDays) return [];
+
+    const oldestThatCounts = addDays(today, -T.practiceCountsForDays);
+    const hasPractice = student.sessions.some(
+      ({ kind, status, day }) =>
+        kind === "INTERVIEW_PREP" &&
+        ((status === "SCHEDULED" && day >= today && day <= interview.dueOn) ||
+          (status === "COMPLETED" && day >= oldestThatCounts)),
+    );
+    if (hasPractice) return [];
+    return [
+      {
+        key: `interview:${interview.id}`,
+        level: daysLeft <= T.interviewNowDays ? "now" : "soon",
+        reason: `${interview.title} is ${relativeDay(interview.dueOn, today)}. No practice interview booked.`,
+        nextStep: {
+          label: "Book a practice interview",
+          action: "book-session",
+          sessionKind: "INTERVIEW_PREP",
+        },
+        deadline: interview.dueOn,
+      },
+    ];
+  });
+}
+
+/** Work the student owes is past the date they agreed. */
+export function lateTasks(student: StudentSnapshot, today: IsoDate): Flag[] {
+  // Work already named by a deadline flag isn't worth saying twice.
+  const alreadySaid = new Set(
+    deadlineAtRisk(student, today).map((flag) => flag.key),
+  );
+  const late = student.tasks
+    .flatMap((task) =>
+      !task.isDone &&
+      task.dueOn !== null &&
+      task.dueOn < today &&
+      !alreadySaid.has(`deadline:${task.deadlineId}`)
+        ? [{ ...task, daysLate: daysBetween(task.dueOn, today) }]
+        : [],
+    )
+    .sort((a, b) => b.daysLate - a.daysLate);
+
+  const latest = late[0];
+  if (!latest) return [];
+  const others = late.length - 1;
+  return [
+    {
+      key: `late:${late
+        .map((task) => task.id)
+        .sort()
+        .join(",")}`,
+      level: latest.daysLate > T.taskNowAfterDaysLate ? "now" : "soon",
+      reason:
+        `${latest.title}: ${countOf(latest.daysLate, "day")} late.` +
+        (others > 0 ? ` ${countOf(others, "other task")} also late.` : ""),
+      nextStep: { label: "Agree a new date", action: "update-tasks" },
+      deadline: null,
+    },
+  ];
+}
+
+/** No recent session and nothing booked. Silence is easy to miss. */
+export function goneQuiet(student: StudentSnapshot, today: IsoDate): Flag[] {
+  const hasBooking = student.sessions.some(
+    ({ status, day }) => status === "SCHEDULED" && day >= today,
+  );
+  if (hasBooking) return [];
+
+  const flag = (level: FlagLevel, reason: string): Flag[] => [
+    {
+      key: "quiet",
+      level,
+      reason,
+      nextStep: {
+        label: "Book a check-in",
+        action: "book-session",
+        sessionKind: "CHECK_IN",
+      },
+      deadline: null,
+    },
+  ];
+
+  const last = lastSessionDay(student);
+  if (!last) return flag("soon", "No sessions so far and none booked.");
+  const days = daysBetween(last, today);
+  if (days < T.quietSoonDays) return [];
+
+  const missed = student.sessions.some(
+    ({ status, day }) => status === "NO_SHOW" && day > last,
+  );
+  return flag(
+    days >= T.quietNowDays ? "now" : "soon",
+    `Last session was ${days} days ago${missed ? ", missed the one after" : ""}. Nothing booked.`,
+  );
+}
+
+/** Applying soon with no MCAT score, and no workable plan to get one. */
+export function mcatPlan(student: StudentSnapshot, today: IsoDate): Flag[] {
+  const stillPreparing =
+    student.stage === "BUILDING_EXPERIENCE" ||
+    student.stage === "MCAT_PREP" ||
+    student.stage === "WRITING";
+  const { MCAT_SCORE: score, MCAT_DATE: testDate } = student.facts;
+  if (!stillPreparing || !student.cycleYear || "reading" in score) return [];
+
+  const applicationsOpen = submissionsOpen(student.cycleYear);
+  const daysLeft = daysBetween(today, applicationsOpen);
+  const flag = (level: FlagLevel, reason: string, label: string): Flag[] => [
+    {
+      key: "mcat",
+      level,
+      reason,
+      nextStep: { label, action: "open-student" },
+      deadline: null,
+    },
+  ];
+
+  if (testDate.state === "missing" || testDate.state === "unreadable") {
+    if (daysLeft > T.mcatSoonDays) return [];
+    const said =
+      testDate.state === "unreadable"
+        ? ` They said "${testDate.fact.rawText}".`
+        : "";
+    return flag(
+      daysLeft <= T.mcatNowDays ? "now" : "soon",
+      `No MCAT score or test date, and applications open around ${shortDate(applicationsOpen, today)}.${said}`,
+      "Settle on a test date",
+    );
+  }
+
+  const testDay = String(testDate.reading.value);
+  if (daysBetween(testDay, today) > T.mcatScoreExpectedAfterDays) {
+    return flag(
+      "soon",
+      `MCAT was ${relativeDay(testDay, today)}, but there's no score on file.`,
+      "Ask for the score",
+    );
+  }
+  if (testDay > applicationsOpen) {
+    return flag(
+      "soon",
+      `MCAT is planned for ${shortDate(testDay, today)}, after applications open.`,
+      "Check the timing",
+    );
+  }
+  return [];
+}
+
+/** Two sources say different things, so decisions could rest on a wrong one. */
+export function recordsDisagree(student: StudentSnapshot): Flag[] {
+  const conflicts = Object.entries(student.facts).flatMap(([field, fact]) =>
+    fact.state === "conflict" ? [{ field: field as FactField, fact }] : [],
+  );
+  const first = conflicts[0];
+  if (!first) return [];
+  const versions = [first.fact.fact, ...first.fact.disagreeing];
+  const others = conflicts.length - 1;
+  return [
+    {
+      key: `disagree:${conflicts.map(({ field }) => field).join(",")}`,
+      level: "soon",
+      reason:
+        `${versions.length} versions of ${fieldInSentence(first.field)}: ${versions.map(inTheirWords).join(" or ")}.` +
+        (others > 0 ? ` ${countOf(others, "other detail")} to check too.` : ""),
+      nextStep: { label: "Pick the right one", action: "open-student" },
+      deadline: null,
+    },
+  ];
+}
+
+/** Too little is known to say the student is fine, so we never claim it. */
+export function missingBasics(student: StudentSnapshot): Flag[] {
+  const missing: string[] = [];
+  if (!("reading" in student.facts.GPA)) missing.push("GPA");
+  if (!("reading" in student.facts.CLINICAL_HOURS)) {
+    missing.push("clinical hours");
+  }
+  if (student.targetDegrees.length === 0) missing.push("target degree");
+  if (student.cycleYear === null) missing.push("application year");
+  if (student.applicantType === null) missing.push("first time or reapplying");
+
+  if (missing.length < T.missingBasicsForUnclear) return [];
+  return [
+    {
+      key: "missing",
+      level: "soon",
+      reason: `Not enough on file to judge. Missing ${listOf(missing)}.`,
+      nextStep: { label: "Fill in the basics", action: "open-student" },
+      deadline: null,
+    },
+  ];
+}
+
+/** The last session that really happened. */
+export function lastSessionDay(student: StudentSnapshot): IsoDate | null {
+  return student.sessions.reduce<IsoDate | null>(
+    (latest, { status, day }) =>
+      status === "COMPLETED" && (!latest || day > latest) ? day : latest,
+    null,
+  );
+}
+
+/** AMCAS submissions open in late May, the year before medical school starts. */
+export function submissionsOpen(cycleYear: number): IsoDate {
+  return `${cycleYear - 1}-05-28`;
+}
+
+function openTasksFor(student: StudentSnapshot, deadline: SnapshotDeadline) {
+  return student.tasks.filter(
+    (task) => !task.isDone && task.deadlineId === deadline.id,
+  );
+}
