@@ -6,3 +6,214 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+// Where a student is in the process. Set by the counselor.
+enum Stage {
+  BUILDING_EXPERIENCE
+  MCAT_PREP
+  WRITING
+  APPLIED
+  INTERVIEWING
+  AWAITING_DECISIONS
+}
+
+enum TargetDegree {
+  MD
+  DO
+  MD_PHD
+}
+
+enum ApplicantType {
+  FIRST_TIME
+  REAPPLICANT
+}
+
+// Only the fields that arrive messy or from several places.
+enum FactField {
+  GPA
+  MCAT_SCORE
+  MCAT_DATE
+  GRADUATION_DATE
+  CLINICAL_HOURS
+  RESEARCH_HOURS
+  VOLUNTEER_HOURS
+}
+
+enum FactSource {
+  INTAKE_FORM
+  SPREADSHEET
+  EMAIL
+  SESSION_NOTE
+  OFFICIAL_RECORD
+}
+
+enum TaskKind {
+  PERSONAL_STATEMENT
+  ACTIVITIES_LIST
+  LETTERS
+  SCHOOL_LIST
+  SECONDARY_ESSAY
+  MCAT_PLAN
+  TRANSCRIPT
+  OTHER
+}
+
+enum DeadlineKind {
+  MCAT
+  PRIMARY_APPLICATION
+  SECONDARY_APPLICATION
+  INTERVIEW
+  LETTERS
+  OTHER
+}
+
+enum SessionKind {
+  CHECK_IN
+  PLANNING
+  ESSAY_REVIEW
+  INTERVIEW_PREP
+}
+
+enum SessionStatus {
+  SCHEDULED
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+enum SchoolStatus {
+  CONSIDERING
+  APPLIED
+  INTERVIEW
+  ACCEPTED
+  WAITLISTED
+  REJECTED
+}
+
+model Student {
+  id            String  @id @default(cuid())
+  firstName     String
+  lastName      String
+  preferredName String?
+  pronouns      String?
+  homeState     String?
+  // Free text on purpose: "senior", "gap yr (2nd?)", "working full time".
+  currentStatus String?
+  school        String?
+  degree        String?
+
+  stage         Stage
+  // The year the student would start medical school.
+  cycleYear     Int?
+  applicantType ApplicantType?
+  targetDegrees TargetDegree[]
+  specialties   String[]
+  targetRegions String[]
+
+  leadership String?
+  awards     String?
+  employment String?
+  goals      String?
+  values     String?
+  helpWanted String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  facts         Fact[]
+  tasks         Task[]
+  deadlines     Deadline[]
+  sessions      Session[]
+  reviews       Review[]
+  targetSchools TargetSchool[]
+
+  @@index([stage])
+  @@index([lastName, firstName])
+}
+
+// One thing somebody wrote down, kept in their own words. Nothing is
+// overwritten: a new value is a new row, and src/lib/facts decides which to use.
+model Fact {
+  id          String     @id @default(cuid())
+  studentId   String
+  field       FactField
+  rawText     String
+  source      FactSource
+  recordedOn  DateTime   @db.Date
+  // Set when the counselor picks this value as the right one.
+  confirmedOn DateTime?  @db.Date
+  student     Student    @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([studentId, field])
+}
+
+// Something the student owes the counselor.
+model Task {
+  id          String    @id @default(cuid())
+  studentId   String
+  deadlineId  String?
+  kind        TaskKind
+  title       String
+  dueOn       DateTime? @db.Date
+  // Used when all we have is something like "after finals".
+  dueNote     String?
+  completedAt DateTime?
+  createdAt   DateTime  @default(now())
+  student     Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  // The deadline this work feeds into, if any.
+  deadline    Deadline? @relation(fields: [deadlineId], references: [id], onDelete: SetNull)
+
+  @@index([studentId, completedAt])
+  @@index([deadlineId])
+}
+
+// A date set by someone else: a school, the testing body, an interviewer.
+model Deadline {
+  id          String       @id @default(cuid())
+  studentId   String
+  kind        DeadlineKind
+  title       String
+  dueOn       DateTime     @db.Date
+  isEstimated Boolean      @default(false)
+  completedAt DateTime?
+  student     Student      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  tasks       Task[]
+
+  @@index([studentId, dueOn])
+}
+
+model Session {
+  id        String        @id @default(cuid())
+  studentId String
+  kind      SessionKind
+  status    SessionStatus @default(SCHEDULED)
+  startsAt  DateTime
+  notes     String?
+  student   Student       @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([studentId, startsAt])
+}
+
+// The counselor's weekly tick for one student. One per student per week.
+model Review {
+  id           String    @id @default(cuid())
+  studentId    String
+  // The Monday of the week being reviewed.
+  weekOf       DateTime  @db.Date
+  note         String?
+  snoozedUntil DateTime? @db.Date
+  createdAt    DateTime  @default(now())
+  student      Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, weekOf])
+}
+
+model TargetSchool {
+  id        String       @id @default(cuid())
+  studentId String
+  name      String
+  status    SchoolStatus @default(CONSIDERING)
+  student   Student      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, name])
+}

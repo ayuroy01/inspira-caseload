@@ -1,0 +1,19 @@
+import type { PrismaClient } from "@/generated/prisma/client";
+import type { IsoDate } from "@/lib/dates";
+import { buildDemoCaseload } from "./caseload";
+
+/** Replaces everything with a fresh demo caseload. All or nothing. */
+export async function resetDemoData(db: PrismaClient, today: IsoDate) {
+  const rows = buildDemoCaseload(today);
+  await db.$transaction([
+    // Everything else belongs to a student and is deleted with them.
+    db.student.deleteMany(),
+    db.student.createMany({ data: rows.students }),
+    db.fact.createMany({ data: rows.facts }),
+    db.deadline.createMany({ data: rows.deadlines }),
+    db.task.createMany({ data: rows.tasks }),
+    db.session.createMany({ data: rows.sessions }),
+    db.targetSchool.createMany({ data: rows.targetSchools }),
+  ]);
+  return { students: rows.students.length };
+}

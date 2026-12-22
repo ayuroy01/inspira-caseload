@@ -16,8 +16,11 @@
     "postinstall": "prisma generate",
     "db:up": "docker compose up -d --wait",
     "db:migrate": "prisma migrate dev",
-    "test": "vitest run",
-    "test:e2e": "playwright test"
+    "test": "vitest run --project unit",
+    "test:e2e": "playwright test",
+    "db:seed": "prisma db seed",
+    "test:db": "vitest run --project db",
+    "vercel-build": "if [ \"$VERCEL_ENV\" = \"production\" ]; then prisma migrate deploy; fi && next build"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",
@@ -41,6 +44,7 @@
     "prettier": "^3.10.3",
     "prisma": "^7.10.1",
     "tailwindcss": "4.3.3",
+    "tsx": "^4.23.16",
     "typescript": "~6.0.3",
     "vitest": "^5.1.2"
   },
