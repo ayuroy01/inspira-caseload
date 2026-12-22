@@ -202,6 +202,8 @@ model Review {
   weekOf       DateTime  @db.Date
   note         String?
   snoozedUntil DateTime? @db.Date
+  // The urgent reasons already seen when snoozing. A new one ends the snooze.
+  seenFlags    String[]
   createdAt    DateTime  @default(now())
   student      Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
 
