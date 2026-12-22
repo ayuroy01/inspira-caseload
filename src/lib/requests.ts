@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { SessionKind } from "@/generated/prisma/enums";
+import { MAX_NOTE_LENGTH } from "@/lib/config";
 import { fromIsoDate, toIsoDate } from "@/lib/dates";
 
 /** What each endpoint accepts. Anything else is turned away. */
@@ -13,8 +14,6 @@ const isoDate = z
   }, "That date doesn't exist.");
 
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Choose a time.");
-
-export const MAX_NOTE_LENGTH = 1000;
 
 const note = z
   .string()
