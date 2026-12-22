@@ -11,5 +11,22 @@ export default defineConfig({
       ),
     },
   },
-  test: { include: ["tests/unit/**/*.test.ts"] },
+  test: {
+    projects: [
+      {
+        extends: true,
+        test: { name: "unit", include: ["tests/unit/**/*.test.ts"] },
+      },
+      {
+        extends: true,
+        test: {
+          name: "db",
+          include: ["tests/db/**/*.test.ts"],
+          globalSetup: "tests/db/setup.ts",
+          // The files share one database, so run them one at a time.
+          fileParallelism: false,
+        },
+      },
+    ],
+  },
 });
