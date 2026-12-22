@@ -11,11 +11,13 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
-    "format": "prettier --write src prisma tests .github \"*.{ts,mjs,json,yml}\" README.md --no-error-on-unmatched-pattern",
-    "format:check": "prettier --check src prisma tests .github \"*.{ts,mjs,json,yml}\" README.md --no-error-on-unmatched-pattern",
+    "format": "prettier --write src prisma tests .github \"*.{ts,mts,mjs,json,yml}\" README.md --no-error-on-unmatched-pattern",
+    "format:check": "prettier --check src prisma tests .github \"*.{ts,mts,mjs,json,yml}\" README.md --no-error-on-unmatched-pattern",
     "postinstall": "prisma generate",
     "db:up": "docker compose up -d --wait",
-    "db:migrate": "prisma migrate dev"
+    "db:migrate": "prisma migrate dev",
+    "test": "vitest run",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",
@@ -27,6 +29,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^22",
     "@types/react": "^19",
@@ -38,7 +41,8 @@
     "prettier": "^3.10.3",
     "prisma": "^7.10.1",
     "tailwindcss": "4.3.3",
-    "typescript": "~6.0.3"
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
   },
   "overrides": {
     "effect": "^3.22.6",
