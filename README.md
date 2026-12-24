@@ -23,6 +23,7 @@ it resets itself every night.
   asks "which is right?" when two sources disagree.
 - **All students** can be searched, filtered and sorted, for example by longest
   since a session.
+- **Dark mode** is one click in the top bar, and is remembered.
 
 ## Who needs attention first
 
@@ -74,7 +75,10 @@ stays current.
 The counselor has 20 minutes, so:
 
 - **A list, not a dashboard.** Charts need interpreting. A list says who's next.
-- **The reason is on the card.** Most decisions need no extra click.
+- **The reason is in the list.** Urgent students stand out before anything is
+  opened.
+- **One student at a time.** On a computer, the list stays on the left and the
+  open student on the right, with one main button. Finish one and the next opens.
 - **Undo instead of "are you sure?"** It's faster, and mistakes cost nothing.
 - **Progress is saved.** An interrupted review picks up where it stopped.
 - **Three screens.** One sharp weekly review beats many shallow features.
