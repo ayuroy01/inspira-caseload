@@ -1,13 +1,7 @@
 import Link from "next/link";
-import type { Group } from "@/lib/priority/types";
+import { GroupPill } from "@/components/ui/group-pill";
 import { shortDate } from "@/lib/words";
 import type { CaseloadEntry } from "@/server/caseload/caseload";
-
-const GROUPS: Record<Group, { label: string; look: string }> = {
-  now: { label: "Needs you now", look: "bg-now-tint text-now" },
-  soon: { label: "Keep an eye on", look: "bg-soon-tint text-soon" },
-  "on-track": { label: "On track", look: "bg-brand-tint text-brand" },
-};
 
 export function StudentItem({
   student,
@@ -16,7 +10,6 @@ export function StudentItem({
   student: CaseloadEntry;
   today: string;
 }) {
-  const group = GROUPS[student.group];
   const reason = student.flags[0]?.reason;
   return (
     <li className="py-3 break-words">
@@ -29,10 +22,8 @@ export function StudentItem({
             {student.name}
           </Link>
         </h2>
-        <p
-          className={`rounded-full px-3 py-1 text-sm font-medium ${group.look}`}
-        >
-          {group.label}
+        <p>
+          <GroupPill group={student.group} />
         </p>
       </div>
       <p className="text-soft">{student.stageLabel}</p>

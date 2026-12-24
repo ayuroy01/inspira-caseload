@@ -2,20 +2,24 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import type { Theme } from "@/lib/theme";
+import { ThemeButton } from "./theme-button";
+import { SHELL } from "./width";
 
 const PAGES = [
   { href: "/", label: "This week" },
   { href: "/students", label: "All students" },
 ] as const;
 
-export function SiteHeader() {
+export function SiteHeader({ theme }: { theme: Theme }) {
   const pathname = usePathname();
   return (
-    <header className="sticky top-0 z-10 border-b border-line bg-page/95 backdrop-blur">
-      <div className="mx-auto flex max-w-4xl items-center justify-between gap-2 px-4">
+    // The focus ring turns white here, and sits inside so none of it is cut off.
+    <header className="sticky top-0 z-10 bg-bar text-white [&_:focus-visible]:-outline-offset-4 [&_:focus-visible]:outline-white">
+      <div className={`${SHELL} flex items-center gap-2 sm:gap-8`}>
         <Link
           href="/"
-          className="hidden py-3 text-lg font-semibold text-brand sm:block"
+          className="hidden py-3 font-heading text-xl font-semibold sm:block"
         >
           Caseload
         </Link>
@@ -25,12 +29,15 @@ export function SiteHeader() {
               key={href}
               href={href}
               aria-current={pathname === href ? "page" : undefined}
-              className="flex min-h-12 items-center border-b-3 border-transparent px-3 font-medium text-soft hover:text-ink aria-[current=page]:border-brand aria-[current=page]:text-ink"
+              className="flex min-h-14 items-center border-y-4 border-transparent px-3 font-semibold text-bar-soft hover:text-white aria-[current=page]:border-b-white aria-[current=page]:text-white"
             >
               {label}
             </Link>
           ))}
         </nav>
+        <div className="ml-auto">
+          <ThemeButton initial={theme} />
+        </div>
       </div>
     </header>
   );

@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { StudentView } from "@/components/student/student-view";
@@ -27,15 +26,5 @@ export default async function StudentPage({
 }: PageProps<"/students/[id]">) {
   const student = await load((await params).id);
   if (!student) notFound();
-  return (
-    <>
-      <Link
-        href="/"
-        className="inline-flex min-h-11 items-center font-medium text-brand underline underline-offset-4"
-      >
-        Back to this week
-      </Link>
-      <StudentView student={student} today={counselorToday()} />
-    </>
-  );
+  return <StudentView student={student} today={counselorToday()} />;
 }

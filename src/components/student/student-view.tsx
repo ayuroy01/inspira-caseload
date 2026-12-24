@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { buttonLook } from "@/components/ui/button";
 import { Reasons } from "@/components/week/reasons";
@@ -24,43 +25,59 @@ export function StudentView({
   const bookFirst = steps[0]?.action !== "open-student";
   const onThisPage = steps.find((step) => step.action === "open-student");
 
+  const topBorder = TOP_BORDERS[student.priority.group];
+
   return (
-    <div className="break-words">
-      <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-        {student.name}
-      </h1>
-      {student.pronouns && <p className="text-soft">{student.pronouns}</p>}
-      <p className="mt-1 text-lg">{student.stageLabel}</p>
-      {student.cycleYear && <p>Applying to start in {student.cycleYear}</p>}
+    // Three columns from xl: who and why stays put while the rest scrolls.
+    <div className="break-words xl:grid xl:grid-cols-[22rem_minmax(0,1fr)_minmax(0,1fr)] xl:items-start xl:gap-6">
+      <div className="xl:sticky xl:top-18 xl:-m-1 xl:max-h-[calc(100dvh-5rem)] xl:overflow-y-auto xl:p-1">
+        <Link
+          href="/"
+          className="inline-flex min-h-11 items-center font-medium text-brand underline underline-offset-4"
+        >
+          Back to this week
+        </Link>
+        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
+          {student.name}
+        </h1>
+        {student.pronouns && <p className="text-soft">{student.pronouns}</p>}
+        <p className="mt-1 text-lg">{student.stageLabel}</p>
+        {student.cycleYear && <p>Applying to start in {student.cycleYear}</p>}
 
-      <Section id="attention" title="What needs attention">
-        <Card>
-          {flags.length > 0 ? (
-            <Reasons flags={flags} movedUpBySeveral={movedUpBySeveral} />
-          ) : (
-            <p>Nothing right now.</p>
-          )}
-          <div className="mt-4 flex flex-wrap gap-2">
-            {onThisPage && (
-              <a
-                href={`#${onThisPage.section}`}
-                className={buttonLook(bookFirst ? "secondary" : "primary")}
-              >
-                {onThisPage.label}
-              </a>
+        <Section
+          id="attention"
+          title="What needs attention"
+          className={`xl:border-t-6 ${topBorder}`}
+        >
+          <Card>
+            {flags.length > 0 ? (
+              <Reasons flags={flags} movedUpBySeveral={movedUpBySeveral} />
+            ) : (
+              <p>Nothing right now.</p>
             )}
-            <BookButton
-              look={bookFirst ? "primary" : "secondary"}
-              student={{ id: student.id, firstName: student.firstName }}
-              today={today}
-              kind={booking?.sessionKind ?? "CHECK_IN"}
-            />
-          </div>
-        </Card>
-      </Section>
+            <div className="mt-4 flex flex-wrap gap-2">
+              {onThisPage && (
+                <a
+                  href={`#${onThisPage.section}`}
+                  className={buttonLook(bookFirst ? "secondary" : "primary")}
+                >
+                  {onThisPage.label}
+                </a>
+              )}
+              <BookButton
+                look={bookFirst ? "primary" : "secondary"}
+                student={{ id: student.id, firstName: student.firstName }}
+                today={today}
+                kind={booking?.sessionKind ?? "CHECK_IN"}
+              />
+            </div>
+          </Card>
+        </Section>
+      </div>
 
-      <div className="lg:grid lg:grid-cols-2 lg:gap-6">
-        <div className="min-w-0">
+      {/* On phones the columns dissolve into one, with Schools last. */}
+      <div className="flex flex-col lg:grid lg:grid-cols-2 lg:gap-6 xl:contents">
+        <div className="contents min-w-0 lg:block">
           <Section id="tasks" title="Tasks">
             <Card>
               <TaskList
@@ -89,22 +106,20 @@ export function StudentView({
           <Section id="sessions" title="Sessions">
             <Sessions sessions={student.sessions} />
           </Section>
-        </div>
-        <div className="min-w-0">
-          <Section id="numbers" title="Numbers and dates">
-            <Facts facts={student.facts} />
-          </Section>
-
-          <Section id="about" title="About">
-            <About fields={student.about} />
-          </Section>
 
           {student.schools.length > 0 && (
-            <Section id="schools" title="Schools">
+            <Section
+              id="schools"
+              title="Schools"
+              className="order-last lg:order-none"
+            >
               <Card>
                 <div className="space-y-4">
                   {student.schools.map((group) => (
-                    <div key={group.status}>
+                    <div
+                      key={group.status}
+                      className="sm:grid sm:grid-cols-[9rem_minmax(0,1fr)] sm:gap-3"
+                    >
                       <h3 className="font-semibold">{group.label}</h3>
                       <ul>
                         {group.names.map((name) => (
@@ -118,22 +133,44 @@ export function StudentView({
             </Section>
           )}
         </div>
+        <div className="contents min-w-0 lg:block">
+          <Section id="numbers" title="Numbers and dates">
+            <Facts facts={student.facts} />
+          </Section>
+
+          <Section id="about" title="About">
+            <About fields={student.about} />
+          </Section>
+        </div>
       </div>
     </div>
   );
 }
 
+const TOP_BORDERS = {
+  now: "xl:border-t-now-solid",
+  soon: "xl:border-t-soon",
+  "on-track": "xl:border-t-ok",
+};
+
+/** From xl the heading moves inside the card, to save height. */
 function Section({
   id,
   title,
+  className = "",
   children,
 }: {
   id: string;
   title: string;
+  className?: string;
   children: ReactNode;
 }) {
   return (
-    <section id={id} aria-labelledby={`${id}-title`} className="mt-8">
+    <section
+      id={id}
+      aria-labelledby={`${id}-title`}
+      className={`mt-8 xl:rounded-lg xl:border xl:border-line xl:bg-card xl:p-5 xl:first:mt-0 not-first:xl:mt-6 ${className}`}
+    >
       <h2 id={`${id}-title`} className="mb-3 text-xl font-semibold">
         {title}
       </h2>

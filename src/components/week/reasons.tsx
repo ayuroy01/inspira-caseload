@@ -4,9 +4,12 @@ import type { Flag } from "@/lib/priority/types";
 export function Reasons({
   flags,
   movedUpBySeveral,
+  isUrgent = false,
 }: {
   flags: Flag[];
   movedUpBySeveral: boolean;
+  /** Colors the first reason, for a student who needs you now. */
+  isUrgent?: boolean;
 }) {
   return (
     <>
@@ -14,9 +17,13 @@ export function Reasons({
         <p className="mb-1 text-soft">Several smaller things at once:</p>
       )}
       <ul className="space-y-2">
-        {flags.map((flag) => (
+        {flags.map((flag, index) => (
           <li key={flag.key}>
-            <span className="font-semibold">{flag.reason}</span>{" "}
+            <span
+              className={`font-semibold ${isUrgent && index === 0 ? "text-now" : ""}`}
+            >
+              {flag.reason}
+            </span>{" "}
             {flag.detail && <span className="text-soft">{flag.detail}</span>}
           </li>
         ))}

@@ -87,7 +87,7 @@ export function ActionProvider({ children }: { children: ReactNode }) {
         className="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex justify-center p-4"
       >
         {message && (
-          <div className="pointer-events-auto flex w-full max-w-md items-center justify-between gap-3 rounded-2xl bg-ink py-2 pr-2 pl-5 text-white shadow-lg">
+          <div className="pointer-events-auto flex w-full max-w-md items-center justify-between gap-3 rounded-lg border border-line bg-toast py-2 pr-2 pl-5 text-white shadow-lg">
             <p className="py-2">{message.text}</p>
             {message.undo ? (
               <MessageButton
@@ -117,7 +117,7 @@ function MessageButton(props: {
   return (
     <button
       type="button"
-      className="min-h-11 shrink-0 rounded-xl px-4 font-semibold underline underline-offset-4 hover:bg-white/10 focus-visible:outline-white"
+      className="min-h-11 shrink-0 rounded-lg px-4 font-semibold underline underline-offset-4 hover:bg-white/10 focus-visible:outline-white"
       {...props}
     />
   );

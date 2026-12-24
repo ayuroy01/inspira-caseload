@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useAction } from "@/components/ui/action-provider";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
+import { SHELL } from "./width";
 
 export function SiteFooter() {
   const { run, isBusy, error } = useAction();
@@ -18,7 +19,7 @@ export function SiteFooter() {
   }
 
   return (
-    <footer className="mx-auto max-w-4xl px-4 pb-28 text-soft">
+    <footer className={`${SHELL} pb-28 text-soft`}>
       <p className="border-t border-line pt-4">
         This is a demo. Every student is fictional. Anyone with the link can
         make changes, and everything resets each night.

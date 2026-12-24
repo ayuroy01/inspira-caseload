@@ -15,49 +15,86 @@ import { TaskList } from "./task-list";
 
 type View = "menu" | "book" | "tasks" | "note" | "snooze";
 
-/** The suggested step, a one-tap "reviewed", and everything else under More. */
+/**
+ * The suggested step, a one-tap "reviewed", and everything else: under More on
+ * a card, laid out in full in the panel.
+ */
 export function StudentActions({
   student,
   today,
+  inPanel = false,
+  isFilled = true,
 }: {
   student: CaseloadEntry;
   today: string;
+  inPanel?: boolean;
+  /** Only one button on screen is filled, so the rest are outlined. */
+  isFilled?: boolean;
 }) {
   const { run, isBusy, error } = useAction();
   const [view, setView] = useState<View | null>(null);
   const close = () => setView(null);
   const step = student.flags[0]?.nextStep;
 
+  const nextStep = step && (
+    <NextStepButton
+      step={step}
+      look={isFilled ? "primary" : "outline"}
+      studentId={student.id}
+      onOpen={setView}
+    />
+  );
+  const markReviewed = (
+    <Button
+      className={inPanel ? "" : "grow px-2"}
+      disabled={isBusy}
+      aria-label={`Mark reviewed: ${student.name}`}
+      onClick={() =>
+        void run(reviewAction(student, {}, `${student.firstName} is reviewed.`))
+      }
+    >
+      Mark reviewed
+    </Button>
+  );
+
   return (
-    <div className="flex flex-col gap-2 sm:w-56 sm:shrink-0">
-      {step && (
-        <NextStepButton step={step} studentId={student.id} onOpen={setView} />
+    <div
+      className={
+        inPanel ? "space-y-2" : "flex flex-col gap-2 sm:w-56 sm:shrink-0"
+      }
+    >
+      {inPanel ? (
+        <>
+          <div className="flex flex-wrap gap-2">
+            {nextStep}
+            {markReviewed}
+          </div>
+          {/* Pulled left so the first word lines up with the buttons above. */}
+          <div className="-ml-3 flex flex-wrap">
+            <Menu onChoose={setView} studentId={student.id} look="quiet" />
+          </div>
+        </>
+      ) : (
+        <>
+          {nextStep}
+          <div className="flex gap-2">
+            {markReviewed}
+            <Button
+              aria-label={`More for ${student.name}`}
+              onClick={() => setView("menu")}
+            >
+              More
+            </Button>
+          </div>
+        </>
       )}
-      <div className="flex gap-2">
-        <Button
-          className="grow px-2"
-          disabled={isBusy}
-          aria-label={`Mark reviewed: ${student.name}`}
-          onClick={() =>
-            void run(
-              reviewAction(student, {}, `${student.firstName} is reviewed.`),
-            )
-          }
-        >
-          Mark reviewed
-        </Button>
-        <Button
-          aria-label={`More for ${student.name}`}
-          onClick={() => setView("menu")}
-        >
-          More
-        </Button>
-      </div>
 
       {view && (
         <Sheet title={sheetTitle(view, student)} onClose={close} error={error}>
           {view === "menu" && (
-            <Menu onChoose={setView} studentId={student.id} />
+            <div className="flex flex-col gap-2">
+              <Menu onChoose={setView} studentId={student.id} />
+            </div>
           )}
           {view === "book" && (
             <BookSessionForm
@@ -99,10 +136,12 @@ function sheetTitle(view: View, { name, firstName }: CaseloadEntry): string {
 
 function NextStepButton({
   step,
+  look,
   studentId,
   onOpen,
 }: {
   step: NextStep;
+  look: "primary" | "outline";
   studentId: string;
   onOpen: (view: View) => void;
 }) {
@@ -110,7 +149,7 @@ function NextStepButton({
     return (
       <Link
         href={`/students/${studentId}#${step.section}`}
-        className={buttonLook("primary")}
+        className={buttonLook(look)}
       >
         {step.label}
       </Link>
@@ -118,7 +157,7 @@ function NextStepButton({
   }
   return (
     <Button
-      look="primary"
+      look={look}
       onClick={() => onOpen(step.action === "book-session" ? "book" : "tasks")}
     >
       {step.label}
@@ -129,19 +168,33 @@ function NextStepButton({
 function Menu({
   studentId,
   onChoose,
+  look = "secondary",
 }: {
   studentId: string;
   onChoose: (view: View) => void;
+  look?: "secondary" | "quiet";
 }) {
+  const choose = (view: View, label: string) => (
+    <Button
+      look={look}
+      className={look === "quiet" ? "px-3" : ""}
+      onClick={() => onChoose(view)}
+    >
+      {label}
+    </Button>
+  );
   return (
-    <div className="flex flex-col gap-2">
-      <Button onClick={() => onChoose("book")}>Book a session</Button>
-      <Button onClick={() => onChoose("tasks")}>Tasks they owe you</Button>
-      <Button onClick={() => onChoose("note")}>Add a note</Button>
-      <Button onClick={() => onChoose("snooze")}>Snooze</Button>
-      <Link href={`/students/${studentId}`} className={buttonLook("quiet")}>
+    <>
+      {choose("book", "Book a session")}
+      {choose("tasks", "Tasks they owe you")}
+      {choose("note", "Add a note")}
+      {choose("snooze", "Snooze")}
+      <Link
+        href={`/students/${studentId}`}
+        className={`${buttonLook("quiet")} ${look === "quiet" ? "px-3" : ""}`}
+      >
         See everything
       </Link>
-    </div>
+    </>
   );
 }

@@ -101,7 +101,7 @@ function NewDate({
         required
         min={today}
         aria-label={`New date for ${task.title}`}
-        className="min-h-11 rounded-xl border border-stone-500 bg-card px-3"
+        className="min-h-11 rounded-lg border border-field bg-card px-3"
       />
       <Button type="submit" disabled={isBusy}>
         Move

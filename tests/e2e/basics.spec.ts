@@ -1,5 +1,6 @@
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect, test } from "./fixtures";
+import { open as openStudent } from "./helpers";
 
 const PAGES = [
   ["This week", "/"],
@@ -25,12 +26,18 @@ for (const [name, path] of PAGES) {
   });
 }
 
-for (const name of ["Book a practice interview", "See what's missing"]) {
+const SHEETS = [
+  ["Book a practice interview", "Amara Okafor"],
+  ["See what's missing", "Sofia Marchetti"],
+] as const;
+
+for (const [name, studentName] of SHEETS) {
   test(`the "${name}" sheet is accessible`, async ({ page }) => {
     // Skips the fade-in, which would be measured half-transparent.
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/");
-    await page.getByRole("button", { name }).first().click();
+    const student = await openStudent(page, studentName);
+    await student.getByRole("button", { name }).click();
     await expect(page.getByRole("dialog")).toBeVisible();
     const { violations } = await new AxeBuilder({ page }).analyze();
     expect(violations).toEqual([]);

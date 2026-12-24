@@ -5,6 +5,7 @@ import { countOf } from "@/lib/words";
 import type { listStudents } from "@/server/caseload/list-students";
 import { Filters } from "./filters";
 import { StudentItem } from "./student-item";
+import { StudentTable } from "./student-table";
 
 export function StudentList({
   result: { students, total, page, pageCount },
@@ -17,10 +18,12 @@ export function StudentList({
 }) {
   return (
     <>
-      <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-        All students
-      </h1>
-      <p className="mt-1 text-soft">{countOf(total, "student")}</p>
+      <div className="lg:flex lg:items-baseline lg:gap-4">
+        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
+          All students
+        </h1>
+        <p className="mt-1 text-soft">{countOf(total, "student")}</p>
+      </div>
       {/* The key resets the fields when a link changes the search. */}
       <Filters
         key={`${query.search}|${query.stage}|${query.sort}`}
@@ -35,17 +38,20 @@ export function StudentList({
           </Link>
         </div>
       ) : (
-        <ul className="mt-6 divide-y divide-line rounded-2xl border border-line bg-card px-4 sm:px-5">
-          {students.map((student) => (
-            <StudentItem key={student.id} student={student} today={today} />
-          ))}
-        </ul>
+        <>
+          <ul className="mt-6 divide-y divide-line rounded-lg border border-line bg-card px-4 sm:px-5 lg:hidden">
+            {students.map((student) => (
+              <StudentItem key={student.id} student={student} today={today} />
+            ))}
+          </ul>
+          <StudentTable students={students} today={today} />
+        </>
       )}
 
       {pageCount > 1 && (
         <nav
           aria-label="Pages"
-          className="mt-4 flex flex-wrap items-center justify-between gap-2"
+          className="mt-4 flex flex-wrap items-center justify-between gap-2 lg:justify-end lg:gap-4 lg:[&>span]:hidden"
         >
           {page > 1 ? (
             <Link

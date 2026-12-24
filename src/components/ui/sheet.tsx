@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 /**
  * Built on the browser's own dialog, which keeps keyboard focus inside,
@@ -27,7 +28,9 @@ export function Sheet({
     return () => dialog?.close();
   }, []);
 
-  return (
+  // Placed on <body>, so hiding the part of the page that opened it (turning
+  // a tablet does that) can't leave an invisible sheet freezing the page.
+  return createPortal(
     // Clicking the backdrop is a mouse shortcut; Escape and Close do the same.
     <dialog
       ref={ref}
@@ -46,18 +49,19 @@ export function Sheet({
           <button
             type="button"
             onClick={onClose}
-            className="-mr-2 min-h-11 rounded-xl px-3 font-medium text-soft hover:text-ink"
+            className="-mr-2 min-h-11 rounded-lg px-3 font-medium text-soft hover:text-ink"
           >
             Close
           </button>
         </div>
         {error && (
-          <p role="alert" className="mt-3 rounded-xl bg-now-tint p-3 text-now">
+          <p role="alert" className="mt-3 rounded-lg bg-now-tint p-3 text-now">
             {error}
           </p>
         )}
         <div className="mt-4">{children}</div>
       </div>
-    </dialog>
+    </dialog>,
+    document.body,
   );
 }

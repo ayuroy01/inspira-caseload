@@ -12,7 +12,10 @@ export function About({ fields }: { fields: StudentDetail["about"] }) {
       {known.length > 0 && (
         <dl className="space-y-3">
           {known.map(({ label, value }) => (
-            <div key={label}>
+            <div
+              key={label}
+              className="sm:grid sm:grid-cols-[9rem_minmax(0,1fr)] sm:gap-3"
+            >
               <dt className="text-soft">{label}</dt>
               <dd className="whitespace-pre-line">{value}</dd>
             </div>

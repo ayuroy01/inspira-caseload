@@ -6,12 +6,18 @@ import { StudentActions } from "./student-actions";
 export function StudentCard({
   student,
   today,
+  isFirst,
 }: {
   student: CaseloadEntry;
   today: string;
+  /** The one to start with. It alone gets the filled button. */
+  isFirst: boolean;
 }) {
+  const isNow = student.group === "now";
   return (
-    <li className="rounded-2xl border border-line bg-card p-4 sm:flex sm:gap-6 sm:p-5">
+    <li
+      className={`rounded-lg bg-card p-4 sm:flex sm:gap-6 sm:p-5 ${isFirst && isNow ? "border-2 border-now" : "border border-line"}`}
+    >
       <div className="min-w-0 grow">
         <h3 className="text-lg font-semibold">
           <Link
@@ -26,10 +32,11 @@ export function StudentCard({
           <Reasons
             flags={student.flags}
             movedUpBySeveral={student.movedUpBySeveral}
+            isUrgent={isNow}
           />
         </div>
       </div>
-      <StudentActions student={student} today={today} />
+      <StudentActions student={student} today={today} isFilled={isFirst} />
     </li>
   );
 }

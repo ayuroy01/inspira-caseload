@@ -25,6 +25,7 @@ export function FactChoices({
           return (
             <Button
               key={choice.id}
+              look="choice"
               className="w-full min-w-0 flex-col text-left"
               disabled={isBusy}
               onClick={() =>

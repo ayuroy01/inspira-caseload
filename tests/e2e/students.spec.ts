@@ -1,7 +1,10 @@
 import { expect, test } from "./fixtures";
+import { isWide, open as openStudent } from "./helpers";
 
 test("settling a GPA conflict clears the reason", async ({ page }) => {
   await page.goto("/");
+  // The panel shows one student at a time, so choose one with a conflict.
+  if (isWide(page)) await openStudent(page, "Mei-Ling Zhao");
   await page.getByRole("link", { name: "Pick the right one" }).first().click();
   await expect(page).toHaveURL(/#numbers$/);
 
