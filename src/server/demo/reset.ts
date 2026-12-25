@@ -6,6 +6,8 @@ import { buildDemoCaseload } from "./caseload";
 export async function resetDemoData(db: PrismaClient, today: IsoDate) {
   const rows = buildDemoCaseload(today);
   await db.$transaction([
+    // Two resets at once take turns. Reading carries on as normal.
+    db.$executeRaw`LOCK TABLE "Student" IN EXCLUSIVE MODE`,
     // Everything else belongs to a student and is deleted with them.
     db.student.deleteMany(),
     db.student.createMany({ data: rows.students }),

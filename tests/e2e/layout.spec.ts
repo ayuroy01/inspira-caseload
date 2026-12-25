@@ -1,0 +1,140 @@
+import { AxeBuilder } from "@axe-core/playwright";
+import { expect, test } from "./fixtures";
+import { entry, isWide, needsYouNow, panel } from "./helpers";
+
+const PAGES = [
+  ["This week", "/"],
+  ["All students", "/students"],
+  ["a student", "/students/mei-ling-zhao"],
+  ["a missing page", "/nowhere"],
+] as const;
+
+const WIDTHS = [320, 768, 1024, 1440, 1920];
+
+test.describe("list and panel", () => {
+  test.skip(
+    ({ viewport }) => (viewport?.width ?? 0) < 1024,
+    "Smaller screens show cards",
+  );
+  test.beforeEach(({ page }) => page.goto("/"));
+
+  test("choosing a line opens that student in the panel", async ({ page }) => {
+    const line = entry(page, "Daniel Reyes");
+    await line.click();
+    await expect(panel(page, "Daniel Reyes")).toContainText("Texas Tech");
+    await expect(line).toHaveAttribute("aria-current", "true");
+    await expect(panel(page, "Hannah Lindqvist")).toHaveCount(0);
+  });
+
+  test("reviewing opens the next student, and undo goes back", async ({
+    page,
+  }) => {
+    const heading = (name: string) => page.getByRole("heading", { name });
+    await page
+      .getByRole("button", { name: "Mark reviewed: Hannah Lindqvist" })
+      .click();
+    await expect(heading("Sofia Marchetti")).toBeFocused();
+
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(heading("Hannah Lindqvist")).toBeFocused();
+    await expect(panel(page, "Sofia Marchetti")).toHaveCount(0);
+  });
+
+  test("only one button is filled", async ({ page }) => {
+    await expect(needsYouNow(page)).toBeVisible();
+    const filled = await page
+      .getByRole("main")
+      .locator("button, a")
+      .evaluateAll((elements) =>
+        elements
+          .filter(
+            (element) =>
+              element.checkVisibility() &&
+              // The brand color in light mode.
+              getComputedStyle(element).backgroundColor === "rgb(30, 58, 95)",
+          )
+          .map((element) => element.textContent),
+      );
+    expect(filled).toEqual(["See what's missing"]);
+  });
+
+  test("an open sheet stays when the screen gets narrow", async ({ page }) => {
+    await panel(page, "Hannah Lindqvist")
+      .getByRole("button", { name: "Add a note" })
+      .click();
+    await page.setViewportSize({ width: 800, height: 1000 });
+    await expect(
+      page.getByRole("dialog", { name: "Note about Hannah" }),
+    ).toBeVisible();
+  });
+});
+
+test("dark mode is remembered, and can be switched back", async ({ page }) => {
+  const html = page.locator("html");
+  const body = page.locator("body");
+  await page.goto("/");
+  await expect(html).toHaveAttribute("data-theme", "light");
+
+  await page.getByRole("button", { name: "Dark mode" }).click();
+  await expect(body).toHaveCSS("background-color", "rgb(15, 23, 34)");
+  await page.reload();
+  await expect(html).toHaveAttribute("data-theme", "dark");
+  await page.getByRole("link", { name: "All students" }).click();
+  await expect(page).toHaveURL(/students/);
+  await page.goBack();
+  await expect(body).toHaveCSS("background-color", "rgb(15, 23, 34)");
+
+  await page.getByRole("button", { name: "Light mode" }).click();
+  await expect(body).toHaveCSS("background-color", "rgb(246, 248, 251)");
+  await page.reload();
+  await expect(html).toHaveAttribute("data-theme", "light");
+});
+
+test.describe("in dark mode", () => {
+  test.beforeEach(({ context, baseURL }) =>
+    context.addCookies([{ name: "theme", value: "dark", url: baseURL }]),
+  );
+
+  for (const [name, path] of PAGES) {
+    test(`${name} is accessible`, async ({ page }) => {
+      await page.goto(path);
+      await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      const { violations } = await new AxeBuilder({ page }).analyze();
+      expect(violations).toEqual([]);
+    });
+  }
+
+  test("a sheet is accessible", async ({ page }) => {
+    // Skips the fade-in, which would be measured half-transparent.
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/");
+    if (isWide(page)) {
+      await panel(page, "Hannah Lindqvist")
+        .getByRole("button", { name: "Book a session" })
+        .click();
+    } else {
+      await page
+        .getByRole("button", { name: "More for Hannah Lindqvist" })
+        .click();
+    }
+    await expect(page.getByRole("dialog")).toBeVisible();
+    const { violations } = await new AxeBuilder({ page }).analyze();
+    expect(violations).toEqual([]);
+  });
+});
+
+for (const [name, path] of PAGES) {
+  test(`${name}: no sideways scroll at any width`, async ({ page }) => {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    for (const width of WIDTHS) {
+      await page.setViewportSize({ width, height: 900 });
+      // Compared with the width asked for: a phone's window grows to fit.
+      const needed = await page.evaluate(
+        () => document.documentElement.scrollWidth,
+      );
+      expect(needed, `at ${width}px`).toBeLessThanOrEqual(width);
+    }
+  });
+}

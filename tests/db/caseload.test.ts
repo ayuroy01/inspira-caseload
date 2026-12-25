@@ -23,6 +23,11 @@ describe("resetting the demo", () => {
       2,
     );
   });
+
+  it("copes with several resets at the same moment", async () => {
+    await Promise.all([1, 2, 3, 4].map(() => resetDemoData(db, TODAY)));
+    expect(await db.student.count()).toBe(36);
+  });
 });
 
 describe("rules the database enforces", () => {

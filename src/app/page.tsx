@@ -1,10 +1,13 @@
-export default function ThisWeekPage() {
+import { WeekReview } from "@/components/week/week-review";
+import { getCaseload } from "@/server/caseload/caseload";
+import { counselorToday } from "@/server/caseload/clock";
+import { getDb } from "@/server/db";
+
+export const dynamic = "force-dynamic";
+
+export default async function ThisWeekPage() {
+  const today = counselorToday();
   return (
-    <main className="mx-auto max-w-3xl px-4 py-10">
-      <h1 className="text-3xl font-semibold tracking-tight">This week</h1>
-      <p className="mt-2 text-stone-600">
-        Your caseload will appear here, starting with who needs you first.
-      </p>
-    </main>
+    <WeekReview caseload={await getCaseload(getDb(), today)} today={today} />
   );
 }

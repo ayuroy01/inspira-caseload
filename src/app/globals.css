@@ -1,1 +1,102 @@
 @import "tailwindcss";
+
+@theme {
+  --font-sans: var(--font-source-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-lexend), ui-sans-serif, system-ui, sans-serif;
+
+  /* Light first, then dark. The color-scheme on <html> picks between them. */
+  --color-page: light-dark(#f6f8fb, #0f1722);
+  --color-card: light-dark(#ffffff, #182231);
+  --color-line: light-dark(#d5dde7, #314056);
+  --color-field: light-dark(#77828f, #7c8ba2);
+  --color-ink: light-dark(#0f172a, #eaf0f7);
+  --color-soft: light-dark(#475569, #aab7c8);
+  --color-brand: light-dark(#1e3a5f, #8fbcf5);
+  --color-brand-dark: light-dark(#152b48, #b3d2f9);
+  --color-brand-tint: light-dark(#e6edf6, #21344f);
+  --color-on-brand: light-dark(#ffffff, #0f1722);
+  --color-bar: light-dark(#1e3a5f, #131e2c);
+  --color-bar-soft: light-dark(#d3deec, #aab7c8);
+  --color-now: light-dark(#b42318, #ff9d92);
+  --color-now-tint: light-dark(#fdeeec, #40201f);
+  --color-now-solid: light-dark(#b42318, #a32a20);
+  --color-soon: light-dark(#855600, #f0c267);
+  --color-soon-tint: light-dark(#fff4da, #3a2e14);
+  --color-ok: light-dark(#1c6b50, #7fd3b0);
+  --color-ok-tint: light-dark(#e7f4ee, #163529);
+  --color-toast: light-dark(#0f172a, #2b3b52);
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+    scroll-behavior: smooth;
+    scroll-padding-top: 5rem;
+  }
+
+  html[data-theme="dark"] {
+    color-scheme: dark;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-heading);
+    font-weight: 600;
+  }
+
+  button:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+
+    *,
+    ::before,
+    ::after,
+    ::backdrop {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  /* A bottom sheet on phones, a centered dialog on larger screens. */
+  .sheet {
+    margin: auto 0 0;
+    width: 100%;
+    max-width: 100%;
+    max-height: 90dvh;
+    border-radius: 1.25rem 1.25rem 0 0;
+    animation: sheet-in 0.2s ease-out;
+  }
+
+  .sheet::backdrop {
+    background: rgb(8 13 22 / 0.6);
+  }
+
+  @media (min-width: 40rem) {
+    .sheet {
+      margin: auto;
+      width: 28rem;
+      border-radius: 1.25rem;
+    }
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateY(1.5rem);
+    opacity: 0;
+  }
+}

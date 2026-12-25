@@ -57,12 +57,14 @@ export function demoStudents(calendar: DemoCalendar): DemoStudent[] {
       employment: "Medical assistant, community pediatric clinic",
       goals: "Be the pediatrician my neighborhood didn't have.",
       helpWanted: "Interviews. I freeze when I get an ethics question.",
+      leadership: "Runs the clinic's teen health night",
       facts: [
         gpa("3.81", "OFFICIAL_RECORD", -190),
         mcat("514", "OFFICIAL_RECORD", -240),
         clinical("1,900", "INTAKE_FORM", -60),
         research("150", "INTAKE_FORM", -200),
         volunteer("~400", "INTAKE_FORM", -60),
+        graduates(`May ${currentCycle - 1}`, "OFFICIAL_RECORD", -190),
       ],
       deadlines: [
         {
@@ -105,12 +107,14 @@ export function demoStudents(calendar: DemoCalendar): DemoStudent[] {
       targetRegions: ["Southwest"],
       leadership: "President, Spanish-speaking health volunteers",
       goals: "Rural family practice, ideally near the border.",
+      helpWanted: "Interviews, and explaining my GPA dip.",
       facts: [
         gpa("3.7", "INTAKE_FORM", -210),
         gpa("3.58", "OFFICIAL_RECORD", -90),
         mcat("508", "OFFICIAL_RECORD", -230),
         clinical("620 hrs", "INTAKE_FORM", -100),
         volunteer("800+", "INTAKE_FORM", -100),
+        graduates(`May ${currentCycle}`, "INTAKE_FORM", -210),
       ],
       deadlines: [
         {
@@ -149,12 +153,15 @@ export function demoStudents(calendar: DemoCalendar): DemoStudent[] {
       specialties: ["Neurology", "Psychiatry"],
       targetRegions: ["Midwest"],
       awards: "Dean's list, 6 semesters",
+      goals: "Neurology, maybe research on the side. Not sure yet.",
+      helpWanted: "Getting comfortable talking about myself.",
       facts: [
         gpa("3.88", "OFFICIAL_RECORD", -120),
         mcat("516", "OFFICIAL_RECORD", -260),
         clinical("400", "INTAKE_FORM", -120),
         research("1.1k", "INTAKE_FORM", -120),
         volunteer("250", "INTAKE_FORM", -120),
+        graduates(`May ${currentCycle}`, "INTAKE_FORM", -120),
       ],
       deadlines: [
         {
@@ -195,6 +202,7 @@ export function demoStudents(calendar: DemoCalendar): DemoStudent[] {
       targetRegions: ["West Coast"],
       employment: "Crisis line shift lead",
       values: "Listening before fixing.",
+      goals: "Mental health care people can actually get to.",
       facts: [
         gpa("3.69", "OFFICIAL_RECORD", -100),
         mcat("511", "OFFICIAL_RECORD", -300),
@@ -240,6 +248,8 @@ export function demoStudents(calendar: DemoCalendar): DemoStudent[] {
       specialties: ["Surgery"],
       targetRegions: ["Southeast"],
       employment: "Surgical tech",
+      goals:
+        "Become a surgeon, and be the one who explains things to families.",
       facts: [
         gpa("3.55", "OFFICIAL_RECORD", -170),
         mcat("505", "SPREADSHEET", -420),
@@ -287,6 +297,8 @@ export function demoStudents(calendar: DemoCalendar): DemoStudent[] {
       specialties: ["Oncology", "Immunology"],
       targetRegions: ["Northeast"],
       awards: "Undergraduate research prize; one second-author paper",
+      leadership: "Mentors two undergrads in the lab",
+      goals: "Run a lab and still see patients.",
       facts: [
         gpa("3.93", "OFFICIAL_RECORD", -160),
         mcat("520", "OFFICIAL_RECORD", -310),
@@ -336,11 +348,13 @@ export function demoStudents(calendar: DemoCalendar): DemoStudent[] {
       specialties: ["OB-GYN"],
       targetRegions: ["Midwest"],
       leadership: "Residence hall director",
+      goals: "Safer births for women in rural clinics.",
       facts: [
         gpa("3.76", "OFFICIAL_RECORD", -80),
         mcat("509", "OFFICIAL_RECORD", -220),
         clinical("550", "INTAKE_FORM", -80),
         volunteer("475", "INTAKE_FORM", -80),
+        graduates(`May ${currentCycle}`, "OFFICIAL_RECORD", -80),
       ],
       deadlines: [
         {
@@ -375,6 +389,7 @@ export function demoStudents(calendar: DemoCalendar): DemoStudent[] {
       specialties: ["Palliative care"],
       targetRegions: ["Northeast"],
       values: "Honesty, even when it's uncomfortable.",
+      leadership: "Hospice volunteer coordinator",
       facts: [
         gpa("3.79", "OFFICIAL_RECORD", -130),
         mcat("515", "OFFICIAL_RECORD", -280),
@@ -384,12 +399,12 @@ export function demoStudents(calendar: DemoCalendar): DemoStudent[] {
       deadlines: [
         {
           kind: "OTHER",
-          title: "Waitlist update letter to University of Rochester",
+          title: "Update letter to Rochester",
           due: 4,
           tasks: [
             {
               kind: "OTHER",
-              title: "Draft of waitlist update letter",
+              title: "First draft of the letter",
               due: -1,
             },
           ],
@@ -465,6 +480,7 @@ export function demoStudents(calendar: DemoCalendar): DemoStudent[] {
         clinical("700", "INTAKE_FORM", -70),
         research("500", "INTAKE_FORM", -70),
         volunteer("900", "INTAKE_FORM", -70),
+        graduates(`May ${currentCycle}`, "INTAKE_FORM", -70),
       ],
       sessions: [
         {
@@ -533,28 +549,29 @@ export function demoStudents(calendar: DemoCalendar): DemoStudent[] {
         mcat("507", "OFFICIAL_RECORD", -210),
         clinical("320", "INTAKE_FORM", -140),
         volunteer("210", "INTAKE_FORM", -140),
+        graduates(`May ${currentCycle}`, "INTAKE_FORM", -140),
       ],
       deadlines: [
         {
           kind: "SECONDARY_APPLICATION",
-          title: "Secondary application, Rosalind Franklin University",
+          title: "Rosalind Franklin secondary application",
           due: -2,
           tasks: [
             {
               kind: "SECONDARY_ESSAY",
-              title: "Rosalind Franklin secondary essays",
+              title: "Rosalind Franklin essays",
               due: -6,
             },
           ],
         },
         {
           kind: "SECONDARY_APPLICATION",
-          title: "Secondary application, Creighton University",
+          title: "Creighton secondary application",
           due: 16,
           tasks: [
             {
               kind: "SECONDARY_ESSAY",
-              title: "Creighton secondary essays",
+              title: "Creighton essays",
               due: 8,
             },
           ],
@@ -591,21 +608,23 @@ export function demoStudents(calendar: DemoCalendar): DemoStudent[] {
       specialties: ["Global health"],
       targetRegions: ["Mid-Atlantic"],
       leadership: "Founded a tutoring nonprofit, 40 volunteers",
+      values: "Showing up. Most of it is just showing up.",
       facts: [
         gpa("3.72/4.0", "INTAKE_FORM", -120),
         mcat("513", "OFFICIAL_RECORD", -190),
         clinical("410", "INTAKE_FORM", -120),
         volunteer("1,050", "INTAKE_FORM", -120),
+        graduates(`May ${currentCycle}`, "EMAIL", -60),
       ],
       deadlines: [
         {
           kind: "SECONDARY_APPLICATION",
-          title: "Secondary application, Eastern Virginia Medical School",
+          title: "Eastern Virginia secondary application",
           due: 13,
           tasks: [
             {
               kind: "SECONDARY_ESSAY",
-              title: "Eastern Virginia secondary essays",
+              title: "Eastern Virginia essays",
               due: 7,
             },
           ],
@@ -637,12 +656,14 @@ export function demoStudents(calendar: DemoCalendar): DemoStudent[] {
       specialties: ["Cardiology"],
       targetRegions: ["New England"],
       employment: "Clinical research coordinator",
+      helpWanted: "Knowing when to worry and when to just wait.",
       facts: [
         gpa("3.83", "OFFICIAL_RECORD", -150),
         mcat("518", "OFFICIAL_RECORD", -290),
         clinical("1,150", "INTAKE_FORM", -65),
         research("2,000", "INTAKE_FORM", -65),
         volunteer("300", "INTAKE_FORM", -65),
+        graduates(`May ${currentCycle - 1}`, "INTAKE_FORM", -65),
       ],
       tasks: [
         {
@@ -681,6 +702,8 @@ export function demoStudents(calendar: DemoCalendar): DemoStudent[] {
       specialties: ["Pediatrics", "Family medicine"],
       targetRegions: ["Pennsylvania only, kids in school"],
       employment: "9 years teaching 4th grade",
+      awards: "Teacher of the year, 2019",
+      goals: "Kids and families. Same people I taught, different room.",
       facts: [
         gpa("3.4 undergrad, 3.9 postbac", "INTAKE_FORM", -130),
         mcat("510", "OFFICIAL_RECORD", -200),
@@ -712,12 +735,15 @@ export function demoStudents(calendar: DemoCalendar): DemoStudent[] {
       specialties: ["Dermatology", "Rheumatology"],
       targetRegions: ["California", "Northeast"],
       helpWanted: "My personal statement sounds like everyone else's.",
+      goals:
+        "Work with people who have chronic skin disease, my mom has lupus.",
       facts: [
         gpa("3.85", "INTAKE_FORM", -85),
         mcat("515", "OFFICIAL_RECORD", -110),
         clinical("280", "INTAKE_FORM", -85),
         research("600", "INTAKE_FORM", -85),
         volunteer("150", "INTAKE_FORM", -85),
+        graduates(`May ${nextCycle}`, "INTAKE_FORM", -85),
       ],
       deadlines: [amcasSubmission()],
       tasks: [
@@ -753,6 +779,8 @@ export function demoStudents(calendar: DemoCalendar): DemoStudent[] {
       targetDegrees: ["MD", "DO"],
       specialties: ["Endocrinology"],
       targetRegions: ["Chicago"],
+      employment: "Part time at family bakery",
+      goals: "dietitian or doctor? doctor. pretty sure.",
       facts: [
         gpa("3.67", "INTAKE_FORM", -150),
         mcat("508", "OFFICIAL_RECORD", -160),
@@ -800,6 +828,7 @@ export function demoStudents(calendar: DemoCalendar): DemoStudent[] {
       specialties: ["Hematology"],
       targetRegions: ["Southeast"],
       leadership: "Sickle cell awareness chapter lead",
+      goals: "Sickle cell care for adults. There's almost none near me.",
       facts: [
         gpa("3.74", "INTAKE_FORM", -70),
         mcat("512", "OFFICIAL_RECORD", -95),
@@ -835,6 +864,8 @@ export function demoStudents(calendar: DemoCalendar): DemoStudent[] {
       targetDegrees: ["MD"],
       specialties: ["Radiology"],
       targetRegions: ["West Coast"],
+      goals: "Use data to catch cancer earlier",
+      helpWanted: "School list. I don't know what's realistic.",
       facts: [
         gpa("3.8", "INTAKE_FORM", -100),
         gpa("3.52", "OFFICIAL_RECORD", -20),
@@ -842,6 +873,7 @@ export function demoStudents(calendar: DemoCalendar): DemoStudent[] {
         clinical("240", "INTAKE_FORM", -100),
         research("450", "INTAKE_FORM", -100),
         volunteer("130", "INTAKE_FORM", -100),
+        graduates(`May ${nextCycle}`, "INTAKE_FORM", -100),
       ],
       deadlines: [amcasSubmission()],
       tasks: [
@@ -938,12 +970,15 @@ export function demoStudents(calendar: DemoCalendar): DemoStudent[] {
       targetDegrees: ["MD"],
       specialties: ["Neurology"],
       targetRegions: ["New England"],
+      leadership: "Peer tutor, organic chemistry",
+      values: "Curiosity, patience",
       facts: [
         gpa("3.9", "OFFICIAL_RECORD", -50),
         mcat("516", "OFFICIAL_RECORD", -120),
         clinical("600", "INTAKE_FORM", -50),
         research("800", "INTAKE_FORM", -50),
         volunteer("275", "INTAKE_FORM", -50),
+        graduates(`May ${currentCycle}`, "INTAKE_FORM", -50),
       ],
       deadlines: [amcasSubmission()],
       tasks: [
@@ -1020,12 +1055,14 @@ export function demoStudents(calendar: DemoCalendar): DemoStudent[] {
       specialties: ["Orthopedics"],
       targetRegions: ["Southwest", "California"],
       awards: "Team captain, conference scholar-athlete",
+      leadership: "Volleyball team captain",
       facts: [
         gpa("3.7ish", "INTAKE_FORM", -95),
         gpa("3.73", "OFFICIAL_RECORD", -35),
         mcat("511", "OFFICIAL_RECORD", -60),
         clinical("360", "INTAKE_FORM", -95),
         volunteer("220", "INTAKE_FORM", -95),
+        graduates(`May ${nextCycle}`, "SPREADSHEET", -95),
       ],
       deadlines: [amcasSubmission()],
       tasks: [
@@ -1060,12 +1097,14 @@ export function demoStudents(calendar: DemoCalendar): DemoStudent[] {
       specialties: ["Internal medicine"],
       targetRegions: ["Gulf Coast"],
       helpWanted: "Whether I should push my test date back.",
+      employment: "Campus rec center, 10 hrs/wk",
       facts: [
         gpa("3.57", "INTAKE_FORM", -80),
         mcat("FL3: 499", "SESSION_NOTE", -16),
         mcatDate(calendar.slashes(6), "INTAKE_FORM", -80),
         clinical("270", "INTAKE_FORM", -80),
         volunteer("340", "INTAKE_FORM", -80),
+        graduates(`May ${currentCycle}`, "INTAKE_FORM", -80),
       ],
       deadlines: [
         {
@@ -1075,7 +1114,7 @@ export function demoStudents(calendar: DemoCalendar): DemoStudent[] {
           tasks: [
             {
               kind: "MCAT_PLAN",
-              title: "Score report from last full practice test",
+              title: "Latest practice test score",
               due: -2,
             },
           ],
@@ -1105,6 +1144,7 @@ export function demoStudents(calendar: DemoCalendar): DemoStudent[] {
       applicantType: "FIRST_TIME",
       targetDegrees: ["MD"],
       targetRegions: ["Midwest"],
+      helpWanted: "a plan i'll actually stick to",
       facts: [
         gpa("3.66", "INTAKE_FORM", -125),
         mcatDate(calendar.monthYear(75), "INTAKE_FORM", -125),
@@ -1137,6 +1177,7 @@ export function demoStudents(calendar: DemoCalendar): DemoStudent[] {
       targetDegrees: ["MD", "MD_PHD"],
       specialties: ["Radiation oncology"],
       targetRegions: ["open"],
+      goals: "Physics + patients. Radiation oncology if I get in anywhere.",
       facts: [
         gpa("3.79", "INTAKE_FORM", -60),
         mcatDate("sometime in spring", "INTAKE_FORM", -60),
@@ -1167,6 +1208,8 @@ export function demoStudents(calendar: DemoCalendar): DemoStudent[] {
       targetDegrees: ["MD"],
       specialties: ["OB-GYN", "Public health"],
       targetRegions: ["Texas"],
+      leadership: "Muslim Students Association, treasurer",
+      goals: "Maternal health policy as well as practice.",
       facts: [
         gpa("3.82", "INTAKE_FORM", -90),
         mcatDate(calendar.long(15), "EMAIL", -50),
@@ -1212,12 +1255,15 @@ export function demoStudents(calendar: DemoCalendar): DemoStudent[] {
       targetDegrees: ["MD"],
       specialties: ["Infectious disease"],
       targetRegions: ["Hawaii", "West Coast"],
+      awards: "Summer research fellowship",
+      values: "Getting the details right.",
       facts: [
         gpa("3.87", "INTAKE_FORM", -40),
         mcatDate(calendar.slashes(66), "INTAKE_FORM", -40),
         clinical("310", "INTAKE_FORM", -40),
         research("700", "INTAKE_FORM", -40),
         volunteer("240", "INTAKE_FORM", -40),
+        graduates(`May ${nextCycle}`, "INTAKE_FORM", -40),
       ],
       deadlines: [{ kind: "MCAT", title: "MCAT test day", due: 66 }],
       tasks: [
@@ -1249,6 +1295,7 @@ export function demoStudents(calendar: DemoCalendar): DemoStudent[] {
       specialties: ["Rural family medicine"],
       targetRegions: ["Great Plains"],
       goals: "Go back home and be the town doctor.",
+      employment: "Family farm, summers",
       facts: [
         gpa("3.63", "OFFICIAL_RECORD", -45),
         mcatDate(calendar.long(38), "INTAKE_FORM", -45),
@@ -1308,10 +1355,12 @@ export function demoStudents(calendar: DemoCalendar): DemoStudent[] {
       cycleYear: nextCycle + 1,
       applicantType: "FIRST_TIME",
       targetDegrees: ["MD"],
+      helpWanted: "where do I even start",
       facts: [
         gpa("3.4", "INTAKE_FORM", -200),
         clinical("none yet", "INTAKE_FORM", -200),
         volunteer("40", "INTAKE_FORM", -200),
+        graduates("no idea yet", "SESSION_NOTE", -58),
       ],
       tasks: [
         {
@@ -1345,6 +1394,7 @@ export function demoStudents(calendar: DemoCalendar): DemoStudent[] {
       targetDegrees: ["MD", "DO"],
       specialties: ["Family medicine"],
       targetRegions: ["Southwest"],
+      goals: "First doctor in the family.",
       facts: [
         gpa("3.59", "INTAKE_FORM", -100),
         clinical("120", "INTAKE_FORM", -100),
@@ -1381,6 +1431,7 @@ export function demoStudents(calendar: DemoCalendar): DemoStudent[] {
       targetDegrees: ["MD"],
       specialties: ["Surgery"],
       targetRegions: ["Northeast"],
+      employment: "Scribe, urgent care (part time?)",
       facts: [
         gpa("3.68", "OFFICIAL_RECORD", -130),
         mcat("513", "OFFICIAL_RECORD", -100),
@@ -1418,6 +1469,7 @@ export function demoStudents(calendar: DemoCalendar): DemoStudent[] {
       targetDegrees: ["MD", "DO"],
       specialties: ["Orthopedics"],
       targetRegions: ["Florida"],
+      leadership: "Intramural soccer organizer",
       facts: [
         gpa("3.52", "INTAKE_FORM", -65),
         clinical("230", "INTAKE_FORM", -65),
@@ -1443,6 +1495,7 @@ export function demoStudents(calendar: DemoCalendar): DemoStudent[] {
       specialties: ["Cardiology"],
       targetRegions: ["Southeast"],
       leadership: "Youth group mentor",
+      goals: "Heart doctor. My grandfather's cardiologist is why.",
       facts: [
         gpa("3.77", "INTAKE_FORM", -75),
         graduates(calendar.monthYear(510), "INTAKE_FORM", -75),

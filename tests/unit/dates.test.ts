@@ -5,6 +5,7 @@ import {
   makeIsoDate,
   mondayOf,
   todayIn,
+  zonedDateTime,
 } from "@/lib/dates";
 
 describe("dates", () => {
@@ -30,5 +31,15 @@ describe("dates", () => {
   it("rejects days that don't exist", () => {
     expect(makeIsoDate(2027, 2, 30)).toBeNull();
     expect(makeIsoDate(2027, 13, 1)).toBeNull();
+  });
+
+  it("books the wall-clock time in winter, summer and on clock-change days", () => {
+    const at = (day: string, time: string) =>
+      zonedDateTime(day, time, "America/New_York").toISOString();
+    expect(at("2027-01-05", "14:30")).toBe("2027-01-05T19:30:00.000Z");
+    expect(at("2027-07-05", "14:30")).toBe("2027-07-05T18:30:00.000Z");
+    expect(at("2027-03-14", "01:30")).toBe("2027-03-14T06:30:00.000Z");
+    expect(at("2027-03-14", "03:30")).toBe("2027-03-14T07:30:00.000Z");
+    expect(at("2027-11-07", "09:00")).toBe("2027-11-07T14:00:00.000Z");
   });
 });
