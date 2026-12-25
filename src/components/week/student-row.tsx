@@ -31,7 +31,7 @@ export function StudentRow({
         <button
           type="button"
           disabled={isBusy}
-          aria-label={`Put ${student.name} back on the list`}
+          aria-label={`Put back: ${student.name}`}
           onClick={() => void run(putBackAction(student))}
           className="relative min-h-11 shrink-0 px-2 font-medium text-brand underline underline-offset-4"
         >

@@ -59,7 +59,7 @@ test("marking reviewed moves the week forward", async ({ page }) => {
   const reviewed = section(page, /^Reviewed this week/);
   await expect(reviewed).toContainText("Hannah Lindqvist");
   await reviewed
-    .getByRole("button", { name: "Put Hannah Lindqvist back on the list" })
+    .getByRole("button", { name: "Put back: Hannah Lindqvist" })
     .click();
   await expect(page.getByText("Start with Hannah.")).toBeVisible();
 });
