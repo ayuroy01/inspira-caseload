@@ -136,6 +136,30 @@ test.describe("in dark mode", () => {
   });
 });
 
+test("the full list never splits an ordinary word", async ({ page }) => {
+  test.skip(!isWide(page), "Phones show cards.");
+  for (const width of [1024, 1280, 1440, 1536, 1728, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/students");
+    const split = await page.getByRole("table").evaluate((table) => {
+      const texts = document.createTreeWalker(table, NodeFilter.SHOW_TEXT);
+      const range = document.createRange();
+      const found: string[] = [];
+      while (texts.nextNode()) {
+        const node = texts.currentNode as Text;
+        for (const { 0: word, index } of node.data.matchAll(/[\w,.]+/g)) {
+          range.setStart(node, index);
+          range.setEnd(node, index + word.length);
+          const tops = [...range.getClientRects()].map(({ top }) => top);
+          if (new Set(tops).size > 1) found.push(word);
+        }
+      }
+      return found;
+    });
+    expect(split, `at ${width}px`).toEqual([]);
+  }
+});
+
 test("a very long word never pushes a page sideways", async ({ page }) => {
   const post = (path: string, data: object) =>
     page.request.post(`/api/students/${path}`, { data });

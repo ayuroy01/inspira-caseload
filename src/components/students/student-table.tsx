@@ -20,6 +20,9 @@ const COLUMNS = [
 const WIDE_ONLY = ["Stage", "Application"];
 const WIDE_COLUMN = "hidden 2xl:table-cell";
 
+/** Typed text can hold a long link. Only that may break inside a word. */
+const TYPED = "min-w-36 wrap-anywhere";
+
 /** The wide-screen form of the list: one row each, easy to compare. */
 export function StudentTable({
   students,
@@ -32,7 +35,7 @@ export function StudentTable({
 }) {
   return (
     <div className="mt-4 hidden overflow-hidden rounded-lg border border-line bg-card lg:block">
-      <table className="w-full border-collapse text-left wrap-anywhere">
+      <table className="w-full border-collapse text-left">
         <caption className="sr-only">All students</caption>
         <thead>
           <tr className="border-b border-line text-sm text-soft">
@@ -50,7 +53,10 @@ export function StudentTable({
         <tbody className="divide-y divide-line">
           {students.map((student) => (
             <LinkRow key={student.id} href={`/students/${student.id}`}>
-              <th scope="row" className="min-w-40 px-3 py-1.5 font-bold">
+              <th
+                scope="row"
+                className="min-w-40 px-3 py-1.5 font-bold wrap-anywhere"
+              >
                 <Link
                   href={`/students/${student.id}`}
                   className="inline-flex min-h-6 items-center underline-offset-4 hover:underline 2xl:min-h-8"
@@ -72,8 +78,8 @@ export function StudentTable({
               <td className="px-3 py-1.5">
                 <GroupPill group={student.group} />
               </td>
-              <td className="px-3 py-1.5">{student.mainReason}</td>
-              <td className="px-3 py-1.5">
+              <td className={`px-3 py-1.5 ${TYPED}`}>{student.mainReason}</td>
+              <td className={`px-3 py-1.5 ${TYPED}`}>
                 {student.nextDeadline ? (
                   <>
                     {student.nextDeadline.title}{" "}
