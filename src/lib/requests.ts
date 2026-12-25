@@ -11,6 +11,7 @@ import {
   MAX_DRAFT_LENGTH,
   MAX_EARLIER_DRAFTS,
   MAX_FEEDBACK_LENGTH,
+  MAX_LINE_LENGTH,
   MAX_NOTE_LENGTH,
   MAX_TASK_LENGTH,
 } from "@/lib/config";
@@ -99,8 +100,22 @@ const shortTitle = longText("the name", MAX_TASK_LENGTH).min(
   "Give it a name.",
 );
 
+const recordId = longText("the id", 100);
+
+/** Tasks to put back on the list, by id. */
+const taskIds = z.array(recordId).max(250);
+
+/**
+ * Null for a normal save, which may tick off tasks. An undo sends the ones
+ * the save ticked off, so they come back together with the old text.
+ */
+const reopen = taskIds.nullable().default(null);
+
+/** When the student should send the next version. Null asks for nothing. */
+const nextDue = isoDate.nullable();
+
 /** Essays and activities are saved whole, so undo can put back every part. */
-export const saveEssaySchema = z.strictObject({
+const essaySchema = z.strictObject({
   kind: z.enum(EssayKind),
   title: shortTitle,
   /** Null when the school sets no limit. */
@@ -116,7 +131,7 @@ export const saveEssaySchema = z.strictObject({
   /** When a draft that still has to be read arrived. */
   receivedOn: isoDate.nullable(),
   /** The deadline it's written for, if it has one. */
-  deadlineId: z.string().max(100).nullable(),
+  deadlineId: recordId.nullable(),
   /** Oldest first, each with what the counselor said about it. */
   earlierDrafts: z
     .array(
@@ -127,27 +142,44 @@ export const saveEssaySchema = z.strictObject({
       }),
     )
     .max(MAX_EARLIER_DRAFTS),
+  nextDue,
 });
 
-export const saveActivitySchema = z.strictObject({
+export const saveEssaySchema = essaySchema.extend({ reopen });
+
+/** Null when nobody has said yet. */
+const hours = z
+  .number()
+  .int("Use whole hours.")
+  .min(0, "Hours can't be below zero.")
+  .max(50_000, "That's more hours than anyone has. Check the number.")
+  .nullable();
+
+const activitySchema = z.strictObject({
   kind: z.enum(ActivityKind),
   title: shortTitle,
-  /** Null when nobody has said yet. */
-  hours: z
-    .number()
-    .int("Use whole hours.")
-    .min(0, "Hours can't be below zero.")
-    .max(50_000, "That's more hours than anyone has. Check the number.")
-    .nullable(),
+  dates: longText("the dates", MAX_LINE_LENGTH),
+  organization: longText("the organization", MAX_LINE_LENGTH),
+  contact: longText("the contact", MAX_LINE_LENGTH),
+  hours,
+  hoursToCome: hours,
   description: longText("the description", MAX_ACTIVITY_LENGTH),
   isMostMeaningful: z.boolean(),
   meaning: longText("the reason", MAX_ACTIVITY_LENGTH),
   feedback: longText("the feedback", MAX_FEEDBACK_LENGTH),
+  /** Set while it waits for the counselor to read it. */
+  receivedOn: isoDate.nullable(),
+  nextDue,
 });
+
+export const saveActivitySchema = activitySchema.extend({ reopen });
+
+export const removeSchema = z.strictObject({ reopen: taskIds });
 
 export const updateStepSchema = z.strictObject({
   step: z.enum(ApplicationStep),
   isDone: z.boolean(),
+  reopen,
 });
 
 export const listStudentsSchema = z.object({
@@ -163,7 +195,10 @@ export type UpdateSession = z.infer<typeof updateSessionSchema>;
 export type AddTask = z.infer<typeof addTaskSchema>;
 export type UpdateTask = z.infer<typeof updateTaskSchema>;
 export type SaveReview = z.infer<typeof saveReviewSchema>;
+export type Essay = z.infer<typeof essaySchema>;
 export type SaveEssay = z.infer<typeof saveEssaySchema>;
+export type Remove = z.infer<typeof removeSchema>;
 export type UpdateStep = z.infer<typeof updateStepSchema>;
+export type Activity = z.infer<typeof activitySchema>;
 export type SaveActivity = z.infer<typeof saveActivitySchema>;
 export type ListStudents = z.infer<typeof listStudentsSchema>;

@@ -1,17 +1,19 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { addDays } from "@/lib/dates";
 import {
-  addTask,
   bookSession,
   cancelBooking,
   clearReview,
-  removeTask,
   saveReview,
   setFactConfirmed,
   updateSession,
-  updateTask,
 } from "@/server/caseload/actions";
 import { getCaseload } from "@/server/caseload/caseload";
+import {
+  addTask,
+  removeTask,
+  updateTask,
+} from "@/server/caseload/task-changes";
 import { getDb } from "@/server/db";
 import { resetDemoData } from "@/server/demo/reset";
 

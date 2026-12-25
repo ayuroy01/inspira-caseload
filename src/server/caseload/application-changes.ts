@@ -1,19 +1,38 @@
 import "server-only";
-import type { Prisma, PrismaClient } from "@/generated/prisma/client";
+import type { PrismaClient } from "@/generated/prisma/client";
 import type { ApplicationStep, TaskKind } from "@/generated/prisma/enums";
 import { AMCAS } from "@/lib/application/amcas";
 import { charactersOver } from "@/lib/application/checks";
+import {
+  draftArrived,
+  draftNumber,
+  versionArrived,
+} from "@/lib/application/turns";
 import { fromIsoDate, type IsoDate } from "@/lib/dates";
-import type { SaveActivity, SaveEssay, UpdateStep } from "@/lib/requests";
-import { ApiError, notFound } from "@/server/api";
+import type {
+  Essay,
+  Remove,
+  SaveActivity,
+  SaveEssay,
+  UpdateStep,
+} from "@/lib/requests";
+import { notFound } from "@/server/api";
+import { invalid, oneAtATime, type Tx } from "./one-at-a-time";
+import {
+  askForNext,
+  finishTasks,
+  reopenTasks,
+  stopAsking,
+  type About,
+  type FinishedTask,
+} from "./task-changes";
 
-type Tx = Prisma.TransactionClient;
-type FinishedTask = { id: string; title: string };
+/**
+ * Every change here can tick off tasks, and says which ones it did. To undo
+ * it, the page sends the old version back with those tasks in `reopen`.
+ */
 
 const MAX_ESSAYS = 40;
-
-const invalid = (message: string) =>
-  new ApiError(400, "invalid_input", message);
 
 /** The tasks that ask for each part. Coursework never has one. */
 const STEP_TASKS: Record<ApplicationStep, TaskKind | null> = {
@@ -28,7 +47,7 @@ const STEP_TASKS: Record<ApplicationStep, TaskKind | null> = {
 export async function setStepDone(
   db: PrismaClient,
   studentId: string,
-  { step, isDone }: UpdateStep,
+  { step, isDone, reopen }: UpdateStep,
 ) {
   return oneAtATime(db, studentId, async (tx) => {
     const { stepsDone } = await tx.student.findUniqueOrThrow({
@@ -41,10 +60,9 @@ export async function setStepDone(
       data: { stepsDone: isDone ? [...others, step] : others },
     });
     const kind = STEP_TASKS[step];
-    return {
-      finished:
-        isDone && kind ? await finishTasks(tx, { studentId, kind }) : [],
-    };
+    return finishing(tx, studentId, reopen, null, () =>
+      isDone && kind ? finishTasks(tx, { studentId, kind }) : [],
+    );
   });
 }
 
@@ -79,11 +97,18 @@ export async function addEssay(
       },
       select: { id: true },
     });
-    const before = { status: "DRAFTING", draft: "" } as const;
-    return {
-      id,
-      finished: await finishEssayTasks(tx, studentId, before, essay),
-    };
+    const answer = await finishing(
+      tx,
+      studentId,
+      essay.reopen,
+      { essayId: id },
+      () =>
+        draftArrived(null, essay)
+          ? finishEssayTasks(tx, studentId, id, essay)
+          : [],
+    );
+    await askForNextDraft(tx, studentId, id, essay, today);
+    return { id, ...answer };
   });
 }
 
@@ -96,15 +121,13 @@ export async function saveEssay(
 ) {
   const { earlierDrafts, ...data } = essayData(essay, today);
   const where = { id: essayId, kind: essay.kind };
-  const found = await db.essay.findUnique({
-    where,
-    select: { studentId: true },
-  });
-  if (!found) throw notFound("essay");
-  const { studentId } = found;
+  const studentId = await ownerOf(db.essay.findUnique({ where }), "essay");
 
   return oneAtATime(db, studentId, async (tx) => {
-    const before = await tx.essay.findUnique({ where });
+    const before = await tx.essay.findUnique({
+      where,
+      include: { earlierDrafts: { orderBy: { number: "asc" } } },
+    });
     if (!before) throw notFound("essay");
     await requireOwnDeadline(tx, studentId, essay.deadlineId);
     await tx.essay.update({
@@ -114,31 +137,57 @@ export async function saveEssay(
         earlierDrafts: { deleteMany: {}, create: earlierDrafts },
       },
     });
-    return { finished: await finishEssayTasks(tx, studentId, before, essay) };
+    const answer = await finishing(
+      tx,
+      studentId,
+      essay.reopen,
+      { essayId },
+      () =>
+        draftArrived(before, essay)
+          ? finishEssayTasks(tx, studentId, essayId, essay)
+          : [],
+    );
+    await askForNextDraft(tx, studentId, essayId, essay, today);
+    return answer;
   });
 }
 
-export async function removeEssay(db: PrismaClient, essayId: string) {
-  const { count } = await db.essay.deleteMany({ where: { id: essayId } });
-  if (count === 0) throw notFound("essay");
+export async function removeEssay(
+  db: PrismaClient,
+  essayId: string,
+  { reopen }: Remove,
+) {
+  const where = { id: essayId };
+  const studentId = await ownerOf(db.essay.findUnique({ where }), "essay");
+  await oneAtATime(db, studentId, async (tx) => {
+    await stopAsking(tx, { essayId });
+    await reopenTasks(tx, studentId, reopen);
+    const { count } = await tx.essay.deleteMany({ where });
+    if (count === 0) throw notFound("essay");
+  });
 }
 
 export async function addActivity(
   db: PrismaClient,
   studentId: string,
   activity: SaveActivity,
+  today: IsoDate,
 ) {
+  const data = activityData(activity, today);
   return oneAtATime(db, studentId, async (tx) => {
     const count = await tx.activity.count({ where: { studentId } });
     if (count >= AMCAS.activities) {
       throw invalid(`AMCAS takes up to ${AMCAS.activities} activities.`);
     }
-    if (activity.isMostMeaningful)
+    if (activity.isMostMeaningful) {
       await requireRoomForMeaningful(tx, studentId);
-    return tx.activity.create({
-      data: { studentId, ...activity },
+    }
+    const { id } = await tx.activity.create({
+      data: { studentId, ...data },
       select: { id: true },
     });
+    await askForNextVersion(tx, studentId, id, activity, today);
+    return { id, finished: [] };
   });
 }
 
@@ -146,88 +195,148 @@ export async function saveActivity(
   db: PrismaClient,
   activityId: string,
   activity: SaveActivity,
+  today: IsoDate,
 ) {
-  const found = await db.activity.findUnique({
-    where: { id: activityId },
-    select: { studentId: true },
-  });
-  if (!found) throw notFound("activity");
-  await oneAtATime(db, found.studentId, async (tx) => {
+  const data = activityData(activity, today);
+  const where = { id: activityId };
+  const studentId = await ownerOf(
+    db.activity.findUnique({ where }),
+    "activity",
+  );
+  return oneAtATime(db, studentId, async (tx) => {
+    const before = await tx.activity.findUnique({ where });
+    if (!before) throw notFound("activity");
     if (activity.isMostMeaningful) {
-      await requireRoomForMeaningful(tx, found.studentId, activityId);
+      await requireRoomForMeaningful(tx, studentId, activityId);
     }
-    await tx.activity.update({ where: { id: activityId }, data: activity });
+    await tx.activity.update({ where, data });
+    const answer = await finishing(
+      tx,
+      studentId,
+      activity.reopen,
+      { activityId },
+      () =>
+        versionArrived(before, activity)
+          ? finishTasks(tx, { studentId, activityId })
+          : [],
+    );
+    await askForNextVersion(tx, studentId, activityId, activity, today);
+    return answer;
   });
 }
 
 export async function removeActivity(db: PrismaClient, activityId: string) {
-  const { count } = await db.activity.deleteMany({ where: { id: activityId } });
-  if (count === 0) throw notFound("activity");
-}
-
-/**
- * Changes to one student's application take turns. Two tabs saving at once
- * can't both take the last free place, or undo each other's work.
- */
-async function oneAtATime<T>(
-  db: PrismaClient,
-  studentId: string,
-  change: (tx: Tx) => Promise<T>,
-): Promise<T> {
-  return db.$transaction(async (tx) => {
-    const found = await tx.$queryRaw<unknown[]>`
-      SELECT 1 FROM "Student" WHERE "id" = ${studentId} FOR UPDATE`;
-    if (found.length === 0) throw notFound("student");
-    return change(tx);
+  const where = { id: activityId };
+  const studentId = await ownerOf(
+    db.activity.findUnique({ where }),
+    "activity",
+  );
+  await oneAtATime(db, studentId, async (tx) => {
+    await stopAsking(tx, { activityId });
+    const { count } = await tx.activity.deleteMany({ where });
+    if (count === 0) throw notFound("activity");
   });
 }
 
-/** Ticks off the tasks an essay answers, once a draft comes in or is final. */
+async function ownerOf(
+  record: Promise<{ studentId: string } | null>,
+  what: string,
+): Promise<string> {
+  const found = await record;
+  if (!found) throw notFound(what);
+  return found.studentId;
+}
+
+/** Ticks tasks off, or puts them back when this change undoes another. */
+async function finishing(
+  tx: Tx,
+  studentId: string,
+  reopen: string[] | null,
+  about: About | null,
+  finish: () => Promise<FinishedTask[]> | FinishedTask[],
+): Promise<{ finished: FinishedTask[] }> {
+  if (reopen === null) return { finished: await finish() };
+  // What the undone change asked for goes, before the old request comes back.
+  if (about) await stopAsking(tx, about);
+  await reopenTasks(tx, studentId, reopen);
+  return { finished: [] };
+}
+
+/** Ticks off what a draft answers, once it comes in or is final. */
 async function finishEssayTasks(
   tx: Tx,
   studentId: string,
-  before: Pick<SaveEssay, "status" | "draft">,
-  { kind, status, draft, deadlineId }: SaveEssay,
+  essayId: string,
+  { kind, status, deadlineId }: SaveEssay,
 ): Promise<FinishedTask[]> {
-  const isNews =
-    status !== before.status &&
-    (status === "FINAL" || (status === "TO_REVIEW" && draft !== before.draft));
-  if (!isNews) return [];
+  const asked = await finishTasks(tx, { studentId, essayId });
 
   if (kind === "PERSONAL") {
+    const about = { studentId, kind: "PERSONAL_STATEMENT" } as const;
+    if (status === "FINAL") {
+      return [...asked, ...(await finishTasks(tx, about))];
+    }
     // A second draft may be asked for already. One draft answers one task.
-    return finishTasks(
-      tx,
-      { studentId, kind: "PERSONAL_STATEMENT" },
-      status === "FINAL" ? undefined : 1,
-    );
+    return asked.length > 0 ? asked : finishTasks(tx, about, 1);
   }
-  if (deadlineId === null) return [];
+  if (deadlineId === null) return asked;
   // One task covers all of a school's essays, so they all have to be in.
   const missing = await tx.essay.count({
-    where: { studentId, deadlineId, status: "DRAFTING" },
+    where: { studentId, deadlineId, draft: "" },
   });
-  return missing > 0
-    ? []
-    : finishTasks(tx, { studentId, kind: "SECONDARY_ESSAY", deadlineId });
+  if (missing > 0) return asked;
+  const whole = await finishTasks(tx, {
+    studentId,
+    deadlineId,
+    kind: "SECONDARY_ESSAY",
+    essayId: null,
+  });
+  return [...asked, ...whole];
 }
 
-async function finishTasks(
+async function askForNextDraft(
   tx: Tx,
-  about: Prisma.TaskWhereInput,
-  take?: number,
-): Promise<FinishedTask[]> {
-  const open = await tx.task.findMany({
-    where: { ...about, completedAt: null },
-    orderBy: [{ dueOn: "asc" }, { id: "asc" }],
-    take,
-    select: { id: true, title: true },
-  });
-  await tx.task.updateMany({
-    where: { id: { in: open.map(({ id }) => id) } },
-    data: { completedAt: new Date() },
-  });
-  return open;
+  studentId: string,
+  essayId: string,
+  essay: SaveEssay,
+  today: IsoDate,
+) {
+  const isWithStudent = essay.status === "DRAFTING" && essay.draft !== "";
+  const { title } = aboutEssay(essay);
+  await askForNext(
+    tx,
+    { essayId },
+    {
+      studentId,
+      kind:
+        essay.kind === "PERSONAL" ? "PERSONAL_STATEMENT" : "SECONDARY_ESSAY",
+      title: `${title}, draft ${draftNumber(essay) + 1}`,
+      deadlineId: essay.deadlineId,
+    },
+    isWithStudent ? essay.nextDue : null,
+    essay.reopen ? null : today,
+  );
+}
+
+async function askForNextVersion(
+  tx: Tx,
+  studentId: string,
+  activityId: string,
+  { title, receivedOn, nextDue, reopen }: SaveActivity,
+  today: IsoDate,
+) {
+  await askForNext(
+    tx,
+    { activityId },
+    {
+      studentId,
+      kind: "ACTIVITIES_LIST",
+      title: `${title}, next version`,
+      deadlineId: null,
+    },
+    receivedOn ? null : nextDue,
+    reopen ? null : today,
+  );
 }
 
 async function requireOwnDeadline(
@@ -255,34 +364,60 @@ async function requireRoomForMeaningful(
   }
 }
 
+/** AMCAS decides these for the personal essay, not whoever is typing. */
+const aboutEssay = ({ kind, title, maxLength }: Essay) =>
+  kind === "PERSONAL"
+    ? { title: "Personal essay", maxLength: AMCAS.personalEssay }
+    : { title, maxLength };
+
 /** Checks an essay, and turns it into what the database stores. */
-function essayData(
-  { kind, title, maxLength, receivedOn, ...text }: SaveEssay,
-  today: IsoDate,
-) {
-  // AMCAS decides these for the personal essay, not whoever is typing.
-  const about =
-    kind === "PERSONAL"
-      ? { title: "Personal essay", maxLength: AMCAS.personalEssay }
-      : { title, maxLength };
-  if (text.status !== "DRAFTING" && !text.draft) {
-    throw invalid("Add the draft first.");
-  }
-  if (
-    text.status === "FINAL" &&
-    charactersOver(text.draft, about.maxLength) > 0
-  ) {
+function essayData(essay: SaveEssay, today: IsoDate) {
+  const { status, draft, feedback, receivedOn, deadlineId, earlierDrafts } =
+    essay;
+  const about = aboutEssay(essay);
+  if (status !== "DRAFTING" && !draft) throw invalid("Add the draft first.");
+  if (status === "FINAL" && charactersOver(draft, about.maxLength) > 0) {
     throw invalid("It's over the limit. Shorten it before marking it final.");
   }
   // Only a draft that still has to be read is waiting since a day.
-  const isWaiting = text.status === "TO_REVIEW";
+  const isWaiting = status === "TO_REVIEW";
   if (isWaiting && !receivedOn) throw invalid("Say when the draft arrived.");
-  if (isWaiting && receivedOn && receivedOn > today) {
-    throw invalid("That day hasn't come yet. Say when the draft arrived.");
-  }
   return {
     ...about,
-    ...text,
-    receivedOn: isWaiting && receivedOn ? fromIsoDate(receivedOn) : null,
+    status,
+    draft,
+    feedback,
+    deadlineId,
+    earlierDrafts,
+    receivedOn: isWaiting ? arrivalDay(receivedOn, today) : null,
   };
+}
+
+/** Checks an activity, and turns it into what the database stores. */
+function activityData(activity: SaveActivity, today: IsoDate) {
+  if (activity.receivedOn && !activity.description) {
+    throw invalid("Add the description first.");
+  }
+  return {
+    kind: activity.kind,
+    title: activity.title,
+    dates: activity.dates,
+    organization: activity.organization,
+    contact: activity.contact,
+    hours: activity.hours,
+    hoursToCome: activity.hoursToCome,
+    description: activity.description,
+    isMostMeaningful: activity.isMostMeaningful,
+    meaning: activity.meaning,
+    feedback: activity.feedback,
+    receivedOn: arrivalDay(activity.receivedOn, today),
+  };
+}
+
+function arrivalDay(receivedOn: IsoDate | null, today: IsoDate): Date | null {
+  if (receivedOn === null) return null;
+  if (receivedOn > today) {
+    throw invalid("That day hasn't come yet. Say when it arrived.");
+  }
+  return fromIsoDate(receivedOn);
 }

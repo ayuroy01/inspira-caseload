@@ -1,4 +1,4 @@
-import { saveEssaySchema } from "@/lib/requests";
+import { removeSchema, saveEssaySchema } from "@/lib/requests";
 import { endpoint, readBody } from "@/server/api";
 import { removeEssay, saveEssay } from "@/server/caseload/application-changes";
 import { counselorToday } from "@/server/caseload/clock";
@@ -13,6 +13,6 @@ export const PUT = endpoint<{ id: string }>(async (request, { id }) =>
   ),
 );
 
-export const DELETE = endpoint<{ id: string }>((_, { id }) =>
-  removeEssay(getDb(), id),
+export const DELETE = endpoint<{ id: string }>(async (request, { id }) =>
+  removeEssay(getDb(), id, await readBody(request, removeSchema)),
 );

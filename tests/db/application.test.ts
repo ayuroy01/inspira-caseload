@@ -1,13 +1,17 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { nextDraft } from "@/lib/application/turns";
 import type { SaveActivity, SaveEssay } from "@/lib/requests";
 import {
   addActivity,
   addEssay,
+  removeActivity,
   removeEssay,
   saveActivity,
   saveEssay,
   setStepDone,
 } from "@/server/caseload/application-changes";
+import { getCaseload } from "@/server/caseload/caseload";
+import { readinessOf } from "@/server/caseload/readiness";
 import { getStudentDetail } from "@/server/caseload/student-detail";
 import { getDb } from "@/server/db";
 import { resetDemoData } from "@/server/demo/reset";
@@ -33,17 +37,26 @@ const essay = (changes: Partial<SaveEssay> = {}): SaveEssay => ({
   receivedOn: null,
   deadlineId: null,
   earlierDrafts: [],
+  nextDue: null,
+  reopen: null,
   ...changes,
 });
 const waiting = { status: "TO_REVIEW", receivedOn: TODAY } as const;
 const activity = (changes: Partial<SaveActivity> = {}): SaveActivity => ({
   kind: "OTHER",
   title: "Choir",
+  dates: "Sep 2025 to now",
+  organization: "City choir",
+  contact: "A. Lee, 555-0100",
   hours: 40,
+  hoursToCome: null,
   description: "Sang.",
   isMostMeaningful: false,
   meaning: "",
   feedback: "",
+  receivedOn: null,
+  nextDue: null,
+  reopen: null,
   ...changes,
 });
 
@@ -58,9 +71,11 @@ describe("essays", () => {
     ]);
     expect(toReadCount).toBe(1);
 
-    await removeEssay(db, id);
+    await removeEssay(db, id, { reopen: [] });
     expect((await applicationOf("noor-rahimi")).essays).toEqual([]);
-    await expect(removeEssay(db, id)).rejects.toMatchObject({ status: 404 });
+    await expect(removeEssay(db, id, { reopen: [] })).rejects.toMatchObject({
+      status: 404,
+    });
   });
 
   it("won't call an essay final when it's empty or too long", async () => {
@@ -132,14 +147,30 @@ describe("parts only the counselor can judge", () => {
     expect(await letters()).toMatchObject({ state: "unknown" });
     const step = "LETTERS" as const;
     // Twice, as a double click would.
-    await setStepDone(db, "noor-rahimi", { step, isDone: true });
-    await setStepDone(db, "noor-rahimi", { step, isDone: true });
+    await setStepDone(db, "noor-rahimi", { step, isDone: true, reopen: null });
+    await setStepDone(db, "noor-rahimi", { step, isDone: true, reopen: null });
     expect(await letters()).toMatchObject({ state: "done" });
-    await setStepDone(db, "noor-rahimi", { step, isDone: false });
+    await setStepDone(db, "noor-rahimi", { step, isDone: false, reopen: null });
     expect(await letters()).toMatchObject({ state: "unknown" });
     await expect(
-      setStepDone(db, "nobody", { step, isDone: true }),
+      setStepDone(db, "nobody", { step, isDone: true, reopen: null }),
     ).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe("how far along everyone is", () => {
+  it("says the same in the list as on the student's own page", async () => {
+    const students = await db.student.findMany({ select: { id: true } });
+    const ids = students.map(({ id }) => id);
+    const short = await readinessOf(db, ids, TODAY);
+    for (const id of ids) {
+      const { needed } = await applicationOf(id);
+      const ready = needed.filter(({ state }) => state === "done").length;
+      if (!short[id]?.match(/^\d of \d parts ready$/)) continue;
+      expect(short[id], id).toBe(`${ready} of ${needed.length} parts ready`);
+    }
+    expect(short["grace-oyelaran"]).toBe("1 of 4 parts ready");
+    expect(short["hannah-lindqvist"]).toMatch(/^Sent, \d of \d essays ready$/);
   });
 });
 
@@ -155,12 +186,12 @@ describe("work and tasks agree", () => {
     );
     if (!found) throw new Error(`No ${title}`);
     const { kind, maxLength, status, draft, feedback } = found;
-    const { receivedOn, deadlineId, earlierDrafts } = found;
+    const { receivedOn, deadlineId, earlierDrafts, nextDue } = found;
     return {
       id: found.id,
       essay: essay({
         ...{ kind, title, maxLength, status, draft, feedback },
-        ...{ receivedOn, deadlineId, earlierDrafts },
+        ...{ receivedOn, deadlineId, earlierDrafts, nextDue },
       }),
     };
   };
@@ -215,8 +246,9 @@ describe("work and tasks agree", () => {
       { ...before, title: "Why us", ...waiting, draft: "Because of you." },
       TODAY,
     );
-    // The other one has been waiting since yesterday.
+    // It answers its own task, and with the other one here the whole one too.
     expect(first.finished).toMatchObject([
+      { title: `${why}, draft 2` },
       { title: "Rosalind Franklin essays" },
     ]);
     expect(await openTasksOf("hannah-lindqvist")).toEqual(["Creighton essays"]);
@@ -227,6 +259,7 @@ describe("work and tasks agree", () => {
     const { finished } = await setStepDone(db, "ruth-abramson", {
       step,
       isDone: true,
+      reopen: null,
     });
     expect(finished).toMatchObject([
       { title: "Two new letter writers confirmed" },
@@ -257,11 +290,148 @@ describe("work and tasks agree", () => {
   });
 });
 
+describe("a next draft with a date", () => {
+  const id = "priya-raman-personal-essay";
+  const asked = () =>
+    db.task.findMany({
+      where: { essayId: id },
+      select: { title: true, dueOn: true, completedAt: true },
+      orderBy: { title: "asc" },
+    });
+  const saved = async () => {
+    const { essays } = await applicationOf("priya-raman");
+    const { nextDue, draft, feedback, earlierDrafts } = essays[0]!;
+    return essay({
+      ...{ kind: "PERSONAL", nextDue, draft, feedback, earlierDrafts },
+    });
+  };
+
+  it("keeps one task for it, that moves and goes with the date", async () => {
+    const outline = await saved();
+    await saveEssay(db, id, { ...outline, nextDue: "2027-01-05" }, TODAY);
+    await saveEssay(db, id, { ...outline, nextDue: "2027-01-08" }, TODAY);
+    expect(await asked()).toEqual([
+      {
+        title: "Personal essay, draft 2",
+        dueOn: new Date("2027-01-08"),
+        completedAt: null,
+      },
+    ]);
+    expect((await saved()).nextDue).toBe("2027-01-08");
+
+    await saveEssay(db, id, { ...outline, nextDue: null }, TODAY);
+    expect(await asked()).toEqual([]);
+  });
+
+  it("keeps the essay's name when that changes", async () => {
+    const why = essay({ draft: "Because.", nextDue: "2027-01-05" });
+    const { id: school } = await addEssay(db, "noor-rahimi", why, TODAY);
+    await saveEssay(db, school, { ...why, title: "Duke: why now" }, TODAY);
+    const tasks = await db.task.findMany({ where: { essayId: school } });
+    expect(tasks).toMatchObject([{ title: "Duke: why now, draft 2" }]);
+  });
+
+  it("ticks it off when the draft comes in, answered or not", async () => {
+    const first = { ...(await saved()), nextDue: "2027-01-05" };
+    await saveEssay(db, id, first, TODAY);
+    const second = {
+      ...nextDraft(first),
+      status: "DRAFTING",
+      draft: "The stairs.",
+      feedback: "Closer.",
+      nextDue: "2027-01-12",
+      reopen: null,
+    } as const;
+    const { finished } = await saveEssay(db, id, second, TODAY);
+    // Only the task about this draft. The older one asks for something else.
+    expect(finished).toMatchObject([{ title: "Personal essay, draft 2" }]);
+    const open = (await asked()).filter((entry) => !entry.completedAt);
+    expect(open).toMatchObject([{ title: "Personal essay, draft 3" }]);
+
+    // Undo brings back the first request, and takes away the second.
+    const reopen = finished.map((entry) => entry.id);
+    await saveEssay(db, id, { ...first, reopen }, TODAY);
+    expect(await asked()).toMatchObject([
+      { title: "Personal essay, draft 2", completedAt: null },
+    ]);
+    expect((await saved()).nextDue).toBe("2027-01-05");
+  });
+
+  it("only takes a day that can still come, unless it was there", async () => {
+    const outline = await saved();
+    for (const nextDue of ["2026-12-21", "2027-12-23"]) {
+      await expect(
+        saveEssay(db, id, { ...outline, nextDue }, TODAY),
+      ).rejects.toMatchObject({ status: 400 });
+    }
+    const nextDue = "2026-12-22";
+    await saveEssay(db, id, { ...outline, nextDue }, TODAY);
+    // Two days later it's late, and the feedback can still be changed.
+    const more = { ...outline, nextDue, feedback: "And shorter." };
+    await saveEssay(db, id, more, "2026-12-24");
+    expect(await asked()).toHaveLength(1);
+  });
+
+  it("isn't asked for while the counselor has the draft", async () => {
+    const outline = { ...(await saved()), nextDue: "2027-01-05" };
+    await saveEssay(db, id, { ...outline, ...waiting }, TODAY);
+    expect(await asked()).toEqual([]);
+  });
+
+  it("goes with its essay, and comes back with it", async () => {
+    const outline = { ...(await saved()), nextDue: "2027-01-05" };
+    await saveEssay(db, id, outline, TODAY);
+    await removeEssay(db, id, { reopen: [] });
+    const open = async () =>
+      (
+        await db.task.findMany({
+          where: { studentId: "priya-raman", completedAt: null },
+        })
+      ).map(({ title }) => title);
+    expect(await open()).not.toContain("Personal essay, draft 2");
+
+    const back = { ...outline, reopen: [] };
+    const { finished } = await addEssay(db, "priya-raman", back, TODAY);
+    expect(finished).toEqual([]);
+    // Bringing it back isn't news, so the first draft is still owed.
+    expect(await open()).toEqual(
+      expect.arrayContaining([
+        "Personal essay, draft 2",
+        "Personal statement, first draft",
+      ]),
+    );
+  });
+
+  it("undoing a new essay reopens what it ticked off", async () => {
+    const draft = essay({ kind: "PERSONAL", draft: "Sirens.", ...waiting });
+    const added = await addEssay(db, "noor-rahimi", draft, TODAY);
+    expect(added.finished).toMatchObject([
+      { title: "Personal statement, first draft" },
+    ]);
+    const reopen = added.finished.map((entry) => entry.id);
+    await removeEssay(db, added.id, { reopen });
+    const student = await getStudentDetail(db, "noor-rahimi", TODAY);
+    expect(student?.openTasks.map(({ title }) => title)).toContain(
+      "Personal statement, first draft",
+    );
+  });
+
+  it("can't reopen another student's tasks", async () => {
+    const done = await db.task.findFirstOrThrow({
+      where: { studentId: "olivia-ferreira", completedAt: { not: null } },
+    });
+    const change = { ...(await saved()), reopen: [done.id] };
+    await saveEssay(db, id, change, TODAY);
+    const after = await db.task.findUnique({ where: { id: done.id } });
+    expect(after?.completedAt).toEqual(done.completedAt);
+  });
+});
+
 describe("two saves at once", () => {
   it("both count, and limits still hold", async () => {
     await Promise.all(
       (["LETTERS", "TRANSCRIPT", "SCHOOL_LIST"] as const).map((step) =>
-        setStepDone(db, "noor-rahimi", { step, isDone: true }),
+        setStepDone(db, "noor-rahimi", { step, isDone: true, reopen: null }),
       ),
     );
     const { stepsDone } = await db.student.findUniqueOrThrow({
@@ -274,6 +444,7 @@ describe("two saves at once", () => {
         db,
         "noor-rahimi",
         activity({ isMostMeaningful: true, meaning: "Joy." }),
+        TODAY,
       ),
     );
     const results = await Promise.allSettled(adding);
@@ -284,23 +455,70 @@ describe("two saves at once", () => {
 });
 
 describe("activities", () => {
+  it("go back and forth like drafts, and show up on This week", async () => {
+    const came = activity({ receivedOn: TODAY });
+    const { id } = await addActivity(db, "noor-rahimi", came, TODAY);
+    const entry = async () => {
+      const caseload = await getCaseload(db, TODAY);
+      return caseload.find((student) => student.id === "noor-rahimi");
+    };
+    expect(await entry()).toMatchObject({ draftsToRead: 1 });
+    expect((await applicationOf("noor-rahimi")).needed[1]?.detail).toBe(
+      "1 of 1 for you to read",
+    );
+
+    const answered = activity({ feedback: "Where?", nextDue: "2026-12-29" });
+    await saveActivity(db, id, answered, TODAY);
+    expect(await entry()).toMatchObject({ draftsToRead: 0 });
+    expect((await entry())?.openTasks.map(({ title }) => title)).toContain(
+      "Choir, next version",
+    );
+
+    const better = { ...came, description: "Sang in Rome." };
+    const { finished } = await saveActivity(db, id, better, TODAY);
+    expect(finished).toMatchObject([{ title: "Choir, next version" }]);
+    const reopen = finished.map((task) => task.id);
+    await saveActivity(db, id, { ...answered, reopen }, TODAY);
+    expect((await applicationOf("noor-rahimi")).activities).toMatchObject([
+      { isWaiting: false, nextDue: "2026-12-29", feedback: "Where?" },
+    ]);
+
+    await removeActivity(db, id);
+    expect((await entry())?.openTasks.map(({ title }) => title)).toEqual([
+      "Personal statement, first draft",
+    ]);
+  });
+
+  it("can't be waiting without words, or since tomorrow", async () => {
+    for (const change of [
+      { description: "", receivedOn: TODAY },
+      { receivedOn: "2026-12-23" },
+    ]) {
+      await expect(
+        addActivity(db, "noor-rahimi", activity(change), TODAY),
+      ).rejects.toMatchObject({ status: 400 });
+    }
+  });
+
   it("stops at 15, and at 3 most meaningful", async () => {
     const meaningful = activity({ isMostMeaningful: true, meaning: "Joy." });
     for (let n = 0; n < 3; n++)
-      await addActivity(db, "noor-rahimi", meaningful);
+      await addActivity(db, "noor-rahimi", meaningful, TODAY);
     await expect(
-      addActivity(db, "noor-rahimi", meaningful),
+      addActivity(db, "noor-rahimi", meaningful, TODAY),
     ).rejects.toMatchObject({ status: 400 });
 
-    const { id } = await addActivity(db, "noor-rahimi", activity());
-    await expect(saveActivity(db, id, meaningful)).rejects.toMatchObject({
-      status: 400,
-    });
+    const { id } = await addActivity(db, "noor-rahimi", activity(), TODAY);
+    await expect(saveActivity(db, id, meaningful, TODAY)).rejects.toMatchObject(
+      {
+        status: 400,
+      },
+    );
 
     for (let n = 4; n < 15; n++)
-      await addActivity(db, "noor-rahimi", activity());
+      await addActivity(db, "noor-rahimi", activity(), TODAY);
     await expect(
-      addActivity(db, "noor-rahimi", activity()),
+      addActivity(db, "noor-rahimi", activity(), TODAY),
     ).rejects.toMatchObject({ status: 400 });
   });
 
@@ -308,15 +526,17 @@ describe("activities", () => {
     const meaningful = activity({ isMostMeaningful: true, meaning: "Joy." });
     const ids = [];
     for (let n = 0; n < 3; n++) {
-      ids.push((await addActivity(db, "noor-rahimi", meaningful)).id);
+      ids.push((await addActivity(db, "noor-rahimi", meaningful, TODAY)).id);
     }
     await expect(
-      saveActivity(db, ids[0]!, { ...meaningful, hours: 41 }),
-    ).resolves.toBeUndefined();
+      saveActivity(db, ids[0]!, { ...meaningful, hours: 41 }, TODAY),
+    ).resolves.toEqual({ finished: [] });
   });
 
   it("answers clearly when the student is gone", async () => {
-    await expect(addActivity(db, "nobody", activity())).rejects.toMatchObject({
+    await expect(
+      addActivity(db, "nobody", activity(), TODAY),
+    ).rejects.toMatchObject({
       status: 404,
     });
     await expect(addEssay(db, "nobody", essay(), TODAY)).rejects.toMatchObject({

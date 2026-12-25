@@ -7,6 +7,7 @@ import {
   hoursToCheck,
   isSubmitted,
   lengthOf,
+  spreadOf,
 } from "@/lib/application/checks";
 import { toIsoDate, type IsoDate } from "@/lib/dates";
 import type { FactField, ResolvedFact } from "@/lib/facts/types";
@@ -46,6 +47,15 @@ export function toApplication(
     const day = toIsoDate(date);
     return `${shortDate(day, today)}, ${relativeDay(day, today)}`;
   };
+  /** When the next version is due, from the open task that asks for it. */
+  const nextDueOf = (asks: (task: Row["tasks"][number]) => boolean) => {
+    const open = row.tasks.find((task) => !task.completedAt && asks(task));
+    const nextDue = open?.dueOn ?? null;
+    return {
+      nextDue: nextDue && toIsoDate(nextDue),
+      nextDueLabel: nextDue && `Next version due ${inWords(nextDue)}`,
+    };
+  };
   const essays = inReadingOrder(row).map((essay) => {
     const receivedOn = essay.receivedOn && toIsoDate(essay.receivedOn);
     const deadline = deadlineOf(row, essay);
@@ -60,6 +70,7 @@ export function toApplication(
       receivedOn,
       deadlineId: essay.deadlineId,
       earlierDrafts: essay.earlierDrafts,
+      ...nextDueOf((task) => task.essayId === essay.id),
       statusLabel: essayStatusLabel(essay),
       lengthLabel: essay.draft && lengthOf(essay.draft, essay.maxLength),
       arrivedLabel: receivedOn && `Arrived ${relativeDay(receivedOn, today)}`,
@@ -70,17 +81,28 @@ export function toApplication(
           : null,
     };
   });
-  const activities = row.activities.map((activity) => ({
-    id: activity.id,
-    kind: activity.kind,
-    title: activity.title,
-    hours: activity.hours,
-    description: activity.description,
-    isMostMeaningful: activity.isMostMeaningful,
-    meaning: activity.meaning,
-    feedback: activity.feedback,
-    problems: activityProblems(activity),
-  }));
+  const activities = waitingFirst(row.activities).map((activity) => {
+    const receivedOn = activity.receivedOn && toIsoDate(activity.receivedOn);
+    return {
+      id: activity.id,
+      kind: activity.kind,
+      title: activity.title,
+      dates: activity.dates,
+      organization: activity.organization,
+      contact: activity.contact,
+      hours: activity.hours,
+      hoursToCome: activity.hoursToCome,
+      description: activity.description,
+      isMostMeaningful: activity.isMostMeaningful,
+      meaning: activity.meaning,
+      feedback: activity.feedback,
+      receivedOn,
+      ...nextDueOf((task) => task.activityId === activity.id),
+      isWaiting: receivedOn !== null,
+      arrivedLabel: receivedOn && `Arrived ${relativeDay(receivedOn, today)}`,
+      problems: activityProblems(activity),
+    };
+  });
   const hoursDiffer = hoursToCheck(activities, facts);
   const { needed, canFollow } = applicationChecks({
     stage: row.stage,
@@ -88,14 +110,16 @@ export function toApplication(
     schoolEssays: essays.filter((essay) => essay.kind === "SCHOOL"),
     activities,
     hoursDiffer: hoursDiffer.length > 0,
-    tasks: row.tasks.map(({ kind, title, completedAt, deadlineId }) => ({
-      kind,
-      title,
-      isDone: completedAt !== null,
-      deadlineId,
+    tasks: row.tasks.map((task) => ({
+      kind: task.kind,
+      title: task.title,
+      isDone: task.completedAt !== null,
+      deadlineId: task.deadlineId,
+      essayId: task.essayId,
     })),
     stepsDone: row.stepsDone,
     mcatScore: facts.MCAT_SCORE,
+    mcatDate: facts.MCAT_DATE,
     schoolCount: row.targetSchools.length,
   });
   return {
@@ -104,15 +128,19 @@ export function toApplication(
     needed,
     canFollow,
     readyCount: needed.filter((check) => check.state === "done").length,
-    toReadCount: essays.filter((essay) => essay.status === "TO_REVIEW").length,
+    toReadCount:
+      essays.filter((essay) => essay.status === "TO_REVIEW").length +
+      activities.filter(({ isWaiting }) => isWaiting).length,
     essays,
     activities,
     hoursDiffer,
+    spread: spreadOf(activities),
     /** What an essay can be written for. */
     deadlines: row.deadlines
       .filter(({ kind }) => !["INTERVIEW", "MCAT", "LETTERS"].includes(kind))
       .map(({ id, title, dueOn }) => ({
         id,
+        dueOn: toIsoDate(dueOn),
         label: `${title}, ${shortDate(toIsoDate(dueOn), today)}`,
       })),
   };
@@ -124,6 +152,12 @@ function deadlineOf(row: Row, essay: Row["essays"][number]) {
     ({ id, completedAt }) => id === essay.deadlineId && completedAt === null,
   );
 }
+
+/** Ones to read first. The rest keep their order. */
+const waitingFirst = (activities: Row["activities"]) => [
+  ...activities.filter(({ receivedOn }) => receivedOn !== null),
+  ...activities.filter(({ receivedOn }) => receivedOn === null),
+];
 
 /** Drafts to read first, then what's due soonest, and finished ones last. */
 function inReadingOrder(row: Row): Row["essays"] {
