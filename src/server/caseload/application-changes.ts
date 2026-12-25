@@ -28,8 +28,9 @@ import {
 } from "./task-changes";
 
 /**
- * Every change here can tick off tasks, and says which ones it did. To undo
- * it, the page sends the old version back with those tasks in `reopen`.
+ * Work that comes in ticks off the tasks that asked for it, and the answer
+ * says which ones. To undo a change, the page sends the old version back with
+ * those tasks in `reopen`.
  */
 
 const MAX_ESSAYS = 40;
@@ -145,7 +146,9 @@ export async function saveEssay(
       () =>
         draftArrived(before, essay)
           ? finishEssayTasks(tx, studentId, essayId, essay)
-          : [],
+          : essay.deadlineId !== before.deadlineId
+            ? finishSchoolTask(tx, studentId, essay)
+            : [],
     );
     await askForNextDraft(tx, studentId, essayId, essay, today);
     return answer;
@@ -267,31 +270,38 @@ async function finishEssayTasks(
   tx: Tx,
   studentId: string,
   essayId: string,
-  { kind, status, deadlineId }: SaveEssay,
+  essay: SaveEssay,
 ): Promise<FinishedTask[]> {
   const asked = await finishTasks(tx, { studentId, essayId });
 
-  if (kind === "PERSONAL") {
+  if (essay.kind === "PERSONAL") {
     const about = { studentId, kind: "PERSONAL_STATEMENT" } as const;
-    if (status === "FINAL") {
+    if (essay.status === "FINAL") {
       return [...asked, ...(await finishTasks(tx, about))];
     }
     // A second draft may be asked for already. One draft answers one task.
     return asked.length > 0 ? asked : finishTasks(tx, about, 1);
   }
-  if (deadlineId === null) return asked;
-  // One task covers all of a school's essays, so they all have to be in.
+  return [...asked, ...(await finishSchoolTask(tx, studentId, essay))];
+}
+
+/** One task covers all of a school's essays, so they all have to be in. */
+async function finishSchoolTask(
+  tx: Tx,
+  studentId: string,
+  { kind, deadlineId }: SaveEssay,
+): Promise<FinishedTask[]> {
+  if (kind !== "SCHOOL" || deadlineId === null) return [];
   const missing = await tx.essay.count({
     where: { studentId, deadlineId, draft: "" },
   });
-  if (missing > 0) return asked;
-  const whole = await finishTasks(tx, {
+  if (missing > 0) return [];
+  return finishTasks(tx, {
     studentId,
     deadlineId,
     kind: "SECONDARY_ESSAY",
     essayId: null,
   });
-  return [...asked, ...whole];
 }
 
 async function askForNextDraft(

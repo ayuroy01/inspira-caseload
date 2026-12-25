@@ -136,7 +136,7 @@ test("the next draft keeps the last one, and ticks off its task", async ({
   await sheet.getByRole("button", { name: "Save" }).click();
 
   await expect(page.getByRole("status")).toContainText(
-    "Also ticked off: Personal statement, second draft.",
+    "Also ticked off: Personal essay, draft 2.",
   );
   await expect(essays).toContainText("Draft 2. Waiting for you to read.");
   await essays.getByText("Read draft 1").click();
@@ -145,9 +145,7 @@ test("the next draft keeps the last one, and ticks off its task", async ({
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(essays).not.toContainText("Draft 2");
   await page.goto("/students/leila-haddad");
-  await expect(region(page, "Tasks")).toContainText(
-    "Personal statement, second draft",
-  );
+  await expect(region(page, "Tasks")).toContainText("Personal essay, draft 2");
 });
 
 test("feedback can be copied into an email", async ({ page, context }) => {

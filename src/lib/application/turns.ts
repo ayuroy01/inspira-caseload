@@ -42,7 +42,7 @@ function hasNewFeedback(
   return feedback !== "" && feedback !== before.feedback;
 }
 
-type DraftState = Pick<Essay, "kind" | "status" | "draft" | "deadlineId"> & {
+type DraftState = Pick<Essay, "status" | "draft"> & {
   earlierDrafts: { number: number }[];
 };
 
@@ -82,10 +82,7 @@ export function draftArrived(
     after.status === "TO_REVIEW" &&
     before.status !== "TO_REVIEW" &&
     after.draft !== before.draft;
-  // Only now is it known which school's essays this one belongs to.
-  const isMoved =
-    after.kind === "SCHOOL" && after.deadlineId !== before.deadlineId;
-  return isNext || isNowFinal || isPastedOver || isMoved;
+  return isNext || isNowFinal || isPastedOver;
 }
 
 type VersionState = {
@@ -110,12 +107,22 @@ export function versionArrived(
 }
 
 /** A week to write the next one, or less when the deadline comes first. */
-export function suggestedDueDay(
-  today: IsoDate,
-  deadline: IsoDate | null,
-): IsoDate {
+function suggestedDueDay(today: IsoDate, deadline: IsoDate | null): IsoDate {
   const inAWeek = addDays(today, 7);
   if (deadline === null || deadline >= inAWeek) return inAWeek;
   const tomorrow = addDays(today, 1);
   return deadline > tomorrow ? deadline : tomorrow;
+}
+
+/** When the next one is due. New feedback needs a day that can still come. */
+export function nextDueAfter(
+  before: { feedback: string; nextDue: IsoDate | null },
+  now: { feedback: string },
+  today: IsoDate,
+  deadline: IsoDate | null = null,
+): IsoDate | null {
+  const canStillCome = before.nextDue !== null && before.nextDue >= today;
+  return hasNewFeedback(before, now) && !canStillCome
+    ? suggestedDueDay(today, deadline)
+    : before.nextDue;
 }

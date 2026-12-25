@@ -51,7 +51,7 @@ I started going with her to keep her company. I was nineteen, I had a car, and I
 
 I am a biology major, and I had learned about sickle cell as a diagram. One letter changes in the gene and the red cell bends. It is often the first example in the chapter, because it is so clear. Nothing in the chapter explained the shirt and tie.
 
-So I began writing the stories down. I asked first, and I read each one back to the person who had told it. That fall I started a sickle cell awareness chapter at my college with three other students. We ran a blood drive and eleven people came, four of whom were us. By the second year we were sixty members, and we could fill a gym.
+So I began writing the stories down. I asked first, and I read each one back to the person who had told it. That year I started a sickle cell awareness chapter at my college with three other students. We ran a blood drive and eleven people came, four of whom were us. By the second year we were sixty members, and we could fill a gym.
 
 The part I am proudest of was smaller. With permission, we read six of the stories to the nurses at our county hospital. I had practiced for a week, and I was ready to be angry. What I was not ready for was a nurse near the back who said, very quietly, that she had been the person in one of those stories. Not that exact one, but one like it. She said nobody had ever shown her what a crisis looks like when somebody has learned not to scream. She asked if we could come back.
 
@@ -109,7 +109,7 @@ After the rejections I made a list of what had gone wrong, because I make lists.
 
 I think I was embarrassed to say that I love working with the very old. People make a face. They say it must be so sad, and it is sometimes. It is also the funniest place I have ever worked. A man of ninety-four once told me he was giving up on dating until the weather improved. I have been taught to play bridge, badly, by a retired judge who cheats. These are people with eighty years of opinions, and a doctor who is not in a hurry gets to hear them.
 
-In college I spent a summer recording interviews with older women in a town whose mill had closed. My professor told me to stop filling the silences. "Count to ten," she said. "They're not finished. They're deciding whether to tell you." It is the most useful medical training I have had so far. When I ask a patient how the night was, and they say "fine," I count to ten. It is very often not fine.
+In college I spent a few months recording interviews with older women in a town whose mill had closed. My professor told me to stop filling the silences. "Count to ten," she said. "They're not finished. They're deciding whether to tell you." It is the most useful medical training I have had so far. When I ask a patient how the night was, and they say "fine," I count to ten. It is very often not fine.
 
 I want to train in geriatrics because the patients I admire most are the ones medicine most often rushes past. They have five conditions and nine prescriptions, and someone has to look at the whole list, and then at the whole person, and ask what they would like the next year to be for. I have watched a few doctors do that well. It is as hard as anything I have seen, and nobody claps.
 

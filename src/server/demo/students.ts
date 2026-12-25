@@ -747,14 +747,7 @@ export function demoStudents(calendar: DemoCalendar): DemoStudent[] {
         graduates(`May ${nextCycle}`, "INTAKE_FORM", -85),
       ],
       deadlines: [amcasSubmission()],
-      tasks: [
-        {
-          kind: "PERSONAL_STATEMENT",
-          title: "Personal statement, first draft",
-          due: -12,
-        },
-        { kind: "ACTIVITIES_LIST", title: "Activities list", due: 18 },
-      ],
+      tasks: [{ kind: "ACTIVITIES_LIST", title: "Activities list", due: 18 }],
       sessions: [
         {
           kind: "ESSAY_REVIEW",
@@ -794,11 +787,6 @@ export function demoStudents(calendar: DemoCalendar): DemoStudent[] {
           kind: "LETTERS",
           title: "Ask three letter writers",
           due: -20,
-        },
-        {
-          kind: "PERSONAL_STATEMENT",
-          title: "Personal statement, second draft",
-          due: -9,
         },
       ],
       sessions: [

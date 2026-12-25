@@ -4,8 +4,8 @@ import {
   draftNumber,
   isWaitingAfter,
   nextDraft,
+  nextDueAfter,
   statusAfter,
-  suggestedDueDay,
   versionArrived,
 } from "@/lib/application/turns";
 import type { Essay } from "@/lib/requests";
@@ -91,12 +91,26 @@ describe("the next draft", () => {
   });
 
   it("is due in a week, or by the deadline when that's sooner", () => {
+    const before = { feedback: "", nextDue: null };
     const due = (deadline: string | null) =>
-      suggestedDueDay("2026-12-22", deadline);
+      nextDueAfter(before, { feedback: "More." }, "2026-12-22", deadline);
     expect(due(null)).toBe("2026-12-29");
     expect(due("2027-01-20")).toBe("2026-12-29");
     expect(due("2026-12-26")).toBe("2026-12-26");
     expect(due("2026-12-20")).toBe("2026-12-23");
+  });
+});
+
+describe("when the next one is due", () => {
+  const after = (nextDue: string | null, feedback: string) =>
+    nextDueAfter({ feedback: "More.", nextDue }, { feedback }, "2026-12-22");
+
+  it("stays as it was, unless new feedback finds a day that has passed", () => {
+    expect(after("2026-12-20", "More.")).toBe("2026-12-20");
+    expect(after("2026-12-23", "Much more.")).toBe("2026-12-23");
+    expect(after("2026-12-20", "Much more.")).toBe("2026-12-29");
+    expect(after(null, "More.")).toBeNull();
+    expect(after(null, "")).toBeNull();
   });
 });
 
@@ -112,10 +126,8 @@ describe("whether a draft came in", () => {
     expect(draftArrived(essay({ draft: "" }), essay())).toBe(true);
   });
 
-  it("counts one that became final, or got its deadline later", () => {
+  it("counts one that became final", () => {
     expect(draftArrived(before, essay({ status: "FINAL" }))).toBe(true);
-    const school = essay({ kind: "SCHOOL" });
-    expect(draftArrived(school, { ...school, deadlineId: "duke" })).toBe(true);
   });
 
   it("doesn't count feedback, small edits or an empty one", () => {

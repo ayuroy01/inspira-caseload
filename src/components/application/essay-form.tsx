@@ -5,7 +5,7 @@ import { useAction } from "@/components/ui/action-provider";
 import { Button } from "@/components/ui/button";
 import { Field, inputLook, NumberInput, Select } from "@/components/ui/field";
 import type { EssayStatus } from "@/generated/prisma/enums";
-import { statusAfter, suggestedDueDay } from "@/lib/application/turns";
+import { nextDueAfter, statusAfter } from "@/lib/application/turns";
 import {
   MAX_DRAFT_LENGTH,
   MAX_FEEDBACK_LENGTH,
@@ -50,13 +50,8 @@ export function EssayForm({
 
   const status = chosenStatus ?? statusAfter(start, form);
   const receivedOn = form.receivedOn ?? today;
-  const feedback = form.feedback.trim();
   const deadline = deadlines.find((entry) => entry.id === form.deadlineId);
-  const suggestedDue =
-    start.nextDue ??
-    (feedback && feedback !== start.feedback
-      ? suggestedDueDay(today, deadline?.dueOn ?? null)
-      : null);
+  const suggestedDue = nextDueAfter(start, form, today, deadline?.dueOn);
   const isWithStudent = status === "DRAFTING" && form.draft.trim() !== "";
   const nextDue = isWithStudent ? (chosenDue ?? suggestedDue) || null : null;
   const lastDraft = form.earlierDrafts.at(-1);

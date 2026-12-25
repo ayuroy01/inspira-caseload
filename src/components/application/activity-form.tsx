@@ -14,7 +14,7 @@ import {
   ACTIVITY_QUESTIONS,
   MOST_MEANINGFUL_HINT,
 } from "@/lib/application/questions";
-import { isWaitingAfter, suggestedDueDay } from "@/lib/application/turns";
+import { isWaitingAfter, nextDueAfter } from "@/lib/application/turns";
 import {
   MAX_FEEDBACK_LENGTH,
   MAX_LINE_LENGTH,
@@ -59,9 +59,7 @@ export function ActivityForm({
     hasDescription && (chosenWaiting ?? isWaitingAfter(start, form));
   const receivedOn = form.receivedOn ?? today;
   const feedback = form.feedback.trim();
-  const suggestedDue =
-    start.nextDue ??
-    (feedback !== start.feedback ? suggestedDueDay(today, null) : null);
+  const suggestedDue = nextDueAfter(start, form, today);
   const isWithStudent = !isWaiting && feedback !== "";
   const nextDue = isWithStudent ? (chosenDue ?? suggestedDue) || null : null;
 

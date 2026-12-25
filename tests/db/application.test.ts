@@ -13,6 +13,7 @@ import {
 import { getCaseload } from "@/server/caseload/caseload";
 import { readinessOf } from "@/server/caseload/readiness";
 import { getStudentDetail } from "@/server/caseload/student-detail";
+import { updateTask } from "@/server/caseload/task-changes";
 import { getDb } from "@/server/db";
 import { resetDemoData } from "@/server/demo/reset";
 
@@ -202,13 +203,11 @@ describe("work and tasks agree", () => {
       "Personal essay",
     );
     expect(await openTasksOf("priya-raman")).toContain(
-      "Personal statement, first draft",
+      "Personal essay, draft 2",
     );
     const after = { ...before, ...waiting, draft: "The stairs." };
     const { finished } = await saveEssay(db, id, after, TODAY);
-    expect(finished).toMatchObject([
-      { title: "Personal statement, first draft" },
-    ]);
+    expect(finished).toMatchObject([{ title: "Personal essay, draft 2" }]);
     expect(await openTasksOf("priya-raman")).toEqual(["Activities list"]);
   });
 
@@ -252,6 +251,69 @@ describe("work and tasks agree", () => {
       { title: "Rosalind Franklin essays" },
     ]);
     expect(await openTasksOf("hannah-lindqvist")).toEqual(["Creighton essays"]);
+  });
+
+  it("moving an essay to another deadline isn't a new draft", async () => {
+    const student = "hannah-lindqvist";
+    const why = "Rosalind Franklin: why this school";
+    const { id, essay: before } = await current(student, why);
+    // Late, which only matters when a new day is chosen.
+    const { id: taskId } = await db.task.findFirstOrThrow({
+      where: { essayId: id },
+    });
+    await updateTask(db, taskId, { dueOn: "2026-12-19" });
+    const late = { ...before, nextDue: "2026-12-19" };
+    for (const deadlineId of ["hannah-lindqvist-deadline-2", null]) {
+      const { finished } = await saveEssay(
+        db,
+        id,
+        { ...late, deadlineId },
+        TODAY,
+      );
+      expect(finished).toEqual([]);
+    }
+    const tasks = await db.task.findMany({ where: { essayId: id } });
+    expect(tasks).toMatchObject([
+      { id: taskId, completedAt: null, deadlineId: null },
+    ]);
+  });
+
+  it("an essay moved to its school can be the last one it waited for", async () => {
+    const deadlineId = "hannah-lindqvist-deadline-1";
+    const student = "hannah-lindqvist";
+    const { essays } = await applicationOf(student);
+    for (const old of essays.filter((entry) => entry.deadlineId === deadlineId))
+      await removeEssay(db, old.id, { reopen: [] });
+    const loose = essay({ draft: "Because.", ...waiting });
+    const { id, finished } = await addEssay(db, student, loose, TODAY);
+    expect(finished).toEqual([]);
+    const moved = await saveEssay(db, id, { ...loose, deadlineId }, TODAY);
+    expect(moved.finished).toMatchObject([
+      { title: "Rosalind Franklin essays" },
+    ]);
+  });
+
+  it("new feedback on a late draft moves its task, and adds no other", async () => {
+    const { id, essay: before } = await current(
+      "leila-haddad",
+      "Personal essay",
+    );
+    const owed = await openTasksOf("leila-haddad");
+    const after = { ...before, feedback: "Warmer.", nextDue: "2026-12-29" };
+    await saveEssay(db, id, after, TODAY);
+    expect(await openTasksOf("leila-haddad")).toEqual(owed);
+
+    const second = { ...nextDraft(after), ...waiting, draft: "The night." };
+    const { finished } = await saveEssay(
+      db,
+      id,
+      { ...second, reopen: null },
+      TODAY,
+    );
+    expect(finished).toMatchObject([{ title: "Personal essay, draft 2" }]);
+    expect(await openTasksOf("leila-haddad")).toEqual([
+      "Ask three letter writers",
+    ]);
   });
 
   it("marking a part ready ticks off what was owed for it", async () => {
@@ -393,13 +455,8 @@ describe("a next draft with a date", () => {
     const back = { ...outline, reopen: [] };
     const { finished } = await addEssay(db, "priya-raman", back, TODAY);
     expect(finished).toEqual([]);
-    // Bringing it back isn't news, so the first draft is still owed.
-    expect(await open()).toEqual(
-      expect.arrayContaining([
-        "Personal essay, draft 2",
-        "Personal statement, first draft",
-      ]),
-    );
+    // Bringing it back isn't news, so the next draft is still owed.
+    expect(await open()).toContain("Personal essay, draft 2");
   });
 
   it("undoing a new essay reopens what it ticked off", async () => {

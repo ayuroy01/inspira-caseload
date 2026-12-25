@@ -110,21 +110,46 @@ export function buildDemoCaseload(today: IsoDate) {
         }),
       );
 
+    /** The same task as the app adds when a next draft gets a date. */
+    const askForNext = (
+      essay: { id: string; kind: "PERSONAL" | "SCHOOL"; title: string },
+      { nextDueDay, earlierDrafts }: DemoEssay,
+      deadlineId?: string,
+    ) => {
+      if (nextDueDay === undefined) return;
+      const number = (earlierDrafts?.length ?? 0) + 2;
+      addTask(
+        {
+          kind:
+            essay.kind === "PERSONAL"
+              ? "PERSONAL_STATEMENT"
+              : "SECONDARY_ESSAY",
+          title: `${essay.title}, draft ${number}`,
+          due: nextDueDay,
+        },
+        deadlineId,
+        essay.id,
+      );
+    };
+
     const application = DEMO_APPLICATIONS[studentId];
     if (application?.personalEssay) {
-      const { receivedDay, earlierDrafts, ...essay } =
+      const { receivedDay, nextDueDay, earlierDrafts, ...essay } =
         application.personalEssay;
-      const id = `${studentId}-personal-essay`;
-      addEarlierDrafts(id, { earlierDrafts });
-      rows.essays.push({
-        id,
-        studentId,
+      const about = {
+        id: `${studentId}-personal-essay`,
         kind: "PERSONAL",
         title: "Personal essay",
+      } as const;
+      addEarlierDrafts(about.id, { earlierDrafts });
+      rows.essays.push({
+        ...about,
+        studentId,
         maxLength: AMCAS.personalEssay,
         receivedOn: optionalDay(receivedDay),
         ...essay,
       });
+      askForNext(about, { nextDueDay, earlierDrafts });
     }
     application?.schoolEssays?.forEach((entry, index) => {
       const { receivedDay, nextDueDay, earlierDrafts, deadline, ...essay } =
@@ -140,15 +165,11 @@ export function buildDemoCaseload(today: IsoDate) {
         receivedOn: optionalDay(receivedDay),
         ...essay,
       });
-      if (nextDueDay !== undefined) {
-        const number = (earlierDrafts?.length ?? 0) + 2;
-        const title = `${essay.title}, draft ${number}`;
-        addTask(
-          { kind: "SECONDARY_ESSAY", title, due: nextDueDay },
-          deadlineId,
-          id,
-        );
-      }
+      askForNext(
+        { id, kind: "SCHOOL", title: essay.title },
+        { nextDueDay, earlierDrafts },
+        deadlineId,
+      );
     });
     application?.activities?.forEach((entry, index) => {
       const { months, receivedDay, ...activity } = entry;

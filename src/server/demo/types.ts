@@ -95,6 +95,8 @@ export type DemoEssay = {
   receivedDay?: number;
   /** Oldest first. */
   earlierDrafts?: { draft: string; feedback: string }[];
+  /** The day the student should send the next draft. */
+  nextDueDay?: number;
 };
 
 export type DemoSchoolEssay = DemoEssay & {
@@ -102,8 +104,6 @@ export type DemoSchoolEssay = DemoEssay & {
   maxLength: number | null;
   /** Which of the student's deadlines it's for, by its title. */
   deadline?: string;
-  /** The day the student should send the next draft. */
-  nextDueDay?: number;
 };
 
 export type DemoActivity = {

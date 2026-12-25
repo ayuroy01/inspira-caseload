@@ -9,7 +9,8 @@ export const invalid = (message: string) =>
 
 /**
  * Changes to one student take turns. Two tabs saving at once can't both take
- * the last free place, or undo each other's work.
+ * the last free place, or leave tasks that don't match the work. For the same
+ * field, the last save wins.
  */
 export async function oneAtATime<T>(
   db: PrismaClient,

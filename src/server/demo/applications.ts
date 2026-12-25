@@ -51,7 +51,7 @@ export const DEMO_APPLICATIONS: Record<string, DemoApplication> = {
         kind: "RESEARCH",
         title: "Research assistant, memory lab",
         organization: "Beacon Harbor University, Providence, US",
-        months: [-30, -4],
+        months: [-30],
         contact: "Dr. Priscilla Okoye, lab head, p.okoye@example.edu",
         hours: 800,
         description:
@@ -115,7 +115,7 @@ export const DEMO_APPLICATIONS: Record<string, DemoApplication> = {
         kind: "RESEARCH",
         title: "Oral history of a mill town",
         organization: "Hudson Falls College, Hudson Falls, US",
-        months: [-52, -43],
+        months: [-46, -43],
         contact: "Dr. Ellen Marsh, anthropology, e.marsh@example.edu",
         hours: 200,
         receivedDay: -2,
@@ -125,7 +125,7 @@ export const DEMO_APPLICATIONS: Record<string, DemoApplication> = {
     ],
   },
 
-  // The outline is there, the first draft is late.
+  // The outline is there, the full draft is late.
   "priya-raman": {
     personalEssay: {
       draft: `My grandmother ran her clinic from the front room of her house. The waiting room was the stairs.
@@ -133,6 +133,7 @@ export const DEMO_APPLICATIONS: Record<string, DemoApplication> = {
 (next: the day the power went out. then mom's diagnosis. then why skin?)`,
       feedback:
         "Start with the stairs, that line is yours. Pick the power cut or the diagnosis, not both.",
+      nextDueDay: -12,
     },
     activities: [
       {
@@ -155,6 +156,7 @@ export const DEMO_APPLICATIONS: Record<string, DemoApplication> = {
       draft: LEILA_ESSAY,
       feedback:
         "Strong first draft. Next: one moment from the hospital, so they see you with patients too.",
+      nextDueDay: -9,
     },
   },
 
@@ -190,7 +192,7 @@ export const DEMO_APPLICATIONS: Record<string, DemoApplication> = {
         kind: "RESEARCH",
         title: "Blood bank lab assistant",
         organization: "Carolina Blood Center, Asheville, US",
-        months: [-20, -8],
+        months: [-20],
         contact: "Dr. Ruben Falk, research lead, r.falk@example.org",
         hours: 340,
         description:
