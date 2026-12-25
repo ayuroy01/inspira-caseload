@@ -294,7 +294,7 @@ Real student records would need accounts first.
 ## 11. From a change to the live site
 
 ```mermaid
-flowchart LR
+flowchart TD
   A[Change on a branch] --> B[Pull request]
   B --> C[GitHub Actions<br>format, lint, types, tests]
   B --> D[Vercel preview]
