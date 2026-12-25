@@ -1,6 +1,17 @@
 import { z } from "zod";
-import { SessionKind } from "@/generated/prisma/enums";
-import { MAX_NOTE_LENGTH, MAX_TASK_LENGTH } from "@/lib/config";
+import {
+  EssayKind,
+  EssayStatus,
+  SessionKind,
+  TaskKind,
+} from "@/generated/prisma/enums";
+import {
+  MAX_ACTIVITY_LENGTH,
+  MAX_DRAFT_LENGTH,
+  MAX_FEEDBACK_LENGTH,
+  MAX_NOTE_LENGTH,
+  MAX_TASK_LENGTH,
+} from "@/lib/config";
 import { fromIsoDate, toIsoDate } from "@/lib/dates";
 
 /** What each endpoint accepts. Anything else is turned away. */
@@ -36,6 +47,8 @@ export const updateSessionSchema = z.strictObject({
 });
 
 export const addTaskSchema = z.strictObject({
+  /** Lets the application checklist find it again. */
+  kind: z.enum(TaskKind).default("OTHER"),
   title: z
     .string()
     .trim()
@@ -69,6 +82,51 @@ export const updateDeadlineSchema = z.strictObject({ isDone: z.boolean() });
 
 export const updateFactSchema = z.strictObject({ isConfirmed: z.boolean() });
 
+const longText = (what: string, max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max, `Keep ${what} under ${max.toLocaleString("en-US")} characters.`)
+    .refine(
+      (text) => !text.includes("\0"),
+      `There's a character in ${what} we can't save.`,
+    );
+
+const shortTitle = longText("the name", MAX_TASK_LENGTH).min(
+  1,
+  "Give it a name.",
+);
+
+/** Essays and activities are saved whole, so undo can put back every part. */
+export const saveEssaySchema = z.strictObject({
+  kind: z.enum(EssayKind),
+  title: shortTitle,
+  /** Null when the school sets no limit. */
+  maxLength: z
+    .number()
+    .int("Use a whole number.")
+    .min(1, "A limit has to be at least 1 character.")
+    .max(MAX_DRAFT_LENGTH, "That limit is too high.")
+    .nullable(),
+  status: z.enum(EssayStatus),
+  draft: longText("the draft", MAX_DRAFT_LENGTH),
+  feedback: longText("the feedback", MAX_FEEDBACK_LENGTH),
+});
+
+export const saveActivitySchema = z.strictObject({
+  title: shortTitle,
+  /** Null when nobody has said yet. */
+  hours: z
+    .number()
+    .int("Use whole hours.")
+    .min(0, "Hours can't be below zero.")
+    .max(50_000, "That's more hours than anyone has. Check the number.")
+    .nullable(),
+  description: longText("the description", MAX_ACTIVITY_LENGTH),
+  isMostMeaningful: z.boolean(),
+  meaning: longText("the reason", MAX_ACTIVITY_LENGTH),
+});
+
 export const listStudentsSchema = z.object({
   search: z.string().trim().max(100).default(""),
   stage: z.string().max(40).default(""),
@@ -79,7 +137,9 @@ export const listStudentsSchema = z.object({
 
 export type BookSession = z.infer<typeof bookSessionSchema>;
 export type UpdateSession = z.infer<typeof updateSessionSchema>;
-export type AddTask = z.infer<typeof addTaskSchema>;
+export type AddTask = z.input<typeof addTaskSchema>;
 export type UpdateTask = z.infer<typeof updateTaskSchema>;
 export type SaveReview = z.infer<typeof saveReviewSchema>;
+export type SaveEssay = z.infer<typeof saveEssaySchema>;
+export type SaveActivity = z.infer<typeof saveActivitySchema>;
 export type ListStudents = z.infer<typeof listStudentsSchema>;

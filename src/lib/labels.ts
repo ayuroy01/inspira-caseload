@@ -1,5 +1,6 @@
 import type {
   ApplicantType,
+  EssayStatus,
   SchoolStatus,
   SessionKind,
   Stage,
@@ -42,4 +43,10 @@ export const SCHOOL_STATUS_LABELS: Record<SchoolStatus, string> = {
   APPLIED: "Applied",
   CONSIDERING: "Considering",
   REJECTED: "Not accepted",
+};
+
+export const ESSAY_STATUS_LABELS: Record<EssayStatus, string> = {
+  DRAFTING: "Still being written",
+  TO_REVIEW: "Waiting for you to read",
+  FINAL: "Final",
 };

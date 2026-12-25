@@ -57,7 +57,8 @@ function errorResponse(error: unknown): Response {
   return reply(500, "server_error", "Something went wrong. Please try again.");
 }
 
-const MAX_BODY_BYTES = 10_000;
+/** Room for the longest draft with its feedback. */
+const MAX_BODY_BYTES = 40_000;
 
 /** Reads a small JSON body and checks it against a schema. */
 export async function readBody<Schema extends z.ZodType>(

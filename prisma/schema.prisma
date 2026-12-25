@@ -90,6 +90,20 @@ enum SchoolStatus {
   REJECTED
 }
 
+enum EssayKind {
+  // The one essay every school sees, written once in AMCAS.
+  PERSONAL
+  // Written for a single school, after the main application is in.
+  SCHOOL
+}
+
+enum EssayStatus {
+  DRAFTING
+  // The student is done for now and waits for the counselor.
+  TO_REVIEW
+  FINAL
+}
+
 model Student {
   id            String  @id @default(cuid())
   firstName     String
@@ -126,6 +140,8 @@ model Student {
   sessions      Session[]
   reviews       Review[]
   targetSchools TargetSchool[]
+  essays        Essay[]
+  activities    Activity[]
 
   @@index([stage])
   @@index([lastName, firstName])
@@ -218,4 +234,36 @@ model TargetSchool {
   student   Student      @relation(fields: [studentId], references: [id], onDelete: Cascade)
 
   @@unique([studentId, name])
+}
+
+// Due dates stay on tasks and deadlines, so there's one place to look for them.
+model Essay {
+  id        String      @id @default(cuid())
+  studentId String
+  kind      EssayKind
+  title     String
+  // In characters. Schools set their own, and some set none.
+  maxLength Int?
+  status    EssayStatus @default(DRAFTING)
+  draft     String      @default("")
+  // The counselor's comments on the draft.
+  feedback  String      @default("")
+  student   Student     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([studentId])
+}
+
+// One entry in the Work and Activities section of AMCAS.
+model Activity {
+  id               String  @id @default(cuid())
+  studentId        String
+  title            String
+  hours            Int?
+  description      String  @default("")
+  isMostMeaningful Boolean @default(false)
+  // Why it mattered. AMCAS only asks this for the most meaningful ones.
+  meaning          String  @default("")
+  student          Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([studentId])
 }

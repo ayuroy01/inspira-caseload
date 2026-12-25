@@ -13,10 +13,12 @@ import {
 } from "@/lib/labels";
 import { prioritize } from "@/lib/priority/prioritize";
 import { relativeDay, shortDate } from "@/lib/words";
+import { applicationInclude, toApplication } from "./application";
 import { openTasks, sessionTime } from "./caseload";
 import { snapshotInclude, toSnapshot } from "./snapshot";
 
 const detailInclude = {
+  ...applicationInclude,
   ...snapshotInclude,
   targetSchools: { orderBy: { name: "asc" } },
 } satisfies Prisma.StudentInclude;
@@ -87,6 +89,7 @@ export async function getStudentDetail(
       };
     }),
     sessions: splitSessions(row, now),
+    application: toApplication(row, snapshot.facts.MCAT_SCORE),
     schools: Object.keys(SCHOOL_STATUS_LABELS).flatMap((key) => {
       const status = SchoolStatus[key as SchoolStatus];
       const names = row.targetSchools

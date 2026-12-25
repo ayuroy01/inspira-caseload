@@ -53,7 +53,7 @@ describe("readBody", () => {
     await expect(read("{oops")).rejects.toMatchObject({ status: 400 });
     await expect(read('{"studentId":"x"}')).rejects.toThrow();
     await expect(
-      read(JSON.stringify({ note: "a".repeat(20_000) })),
+      read(JSON.stringify({ note: "a".repeat(50_000) })),
     ).rejects.toMatchObject({ status: 413 });
   });
 });

@@ -16,6 +16,8 @@ export async function resetDemoData(db: PrismaClient, today: IsoDate) {
     db.task.createMany({ data: rows.tasks }),
     db.session.createMany({ data: rows.sessions }),
     db.targetSchool.createMany({ data: rows.targetSchools }),
+    db.essay.createMany({ data: rows.essays }),
+    db.activity.createMany({ data: rows.activities }),
   ]);
   return { students: rows.students.length };
 }

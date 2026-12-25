@@ -1,5 +1,7 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { addDays, fromIsoDate, type IsoDate } from "@/lib/dates";
+import { AMCAS } from "@/lib/application/amcas";
+import { DEMO_APPLICATIONS } from "./applications";
 import { demoCalendar } from "./calendar";
 import { demoStudents } from "./students";
 import type { DemoDeadline, DemoSession, DemoTask } from "./types";
@@ -13,6 +15,8 @@ export function buildDemoCaseload(today: IsoDate) {
     tasks: [] as Prisma.TaskCreateManyInput[],
     sessions: [] as Prisma.SessionCreateManyInput[],
     targetSchools: [] as Prisma.TargetSchoolCreateManyInput[],
+    essays: [] as Prisma.EssayCreateManyInput[],
+    activities: [] as Prisma.ActivityCreateManyInput[],
   };
   const day = (offset: number) => fromIsoDate(addDays(today, offset));
   const optionalDay = (offset?: number) =>
@@ -84,6 +88,34 @@ export function buildDemoCaseload(today: IsoDate) {
         });
       }
     }
+
+    const application = DEMO_APPLICATIONS[studentId];
+    if (application?.personalEssay) {
+      rows.essays.push({
+        id: `${studentId}-personal-essay`,
+        studentId,
+        kind: "PERSONAL",
+        title: "Personal essay",
+        maxLength: AMCAS.personalEssay,
+        ...application.personalEssay,
+      });
+    }
+    application?.schoolEssays?.forEach((essay, index) =>
+      rows.essays.push({
+        id: `${studentId}-essay-${index + 1}`,
+        studentId,
+        kind: "SCHOOL",
+        ...essay,
+      }),
+    );
+    application?.activities?.forEach((activity, index) =>
+      rows.activities.push({
+        id: `${studentId}-activity-${index + 1}`,
+        studentId,
+        isMostMeaningful: activity.meaning !== undefined,
+        ...activity,
+      }),
+    );
   }
   return rows;
 }

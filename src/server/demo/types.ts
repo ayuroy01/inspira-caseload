@@ -1,6 +1,7 @@
 import type {
   ApplicantType,
   DeadlineKind,
+  EssayStatus,
   FactField,
   FactSource,
   SchoolStatus,
@@ -73,4 +74,25 @@ export type DemoSession = {
   day: number;
   status?: SessionStatus;
   notes?: string;
+};
+
+export type DemoApplication = {
+  /** The one every school sees. */
+  personalEssay?: DemoEssay;
+  schoolEssays?: (DemoEssay & { title: string; maxLength: number | null })[];
+  activities?: DemoActivity[];
+};
+
+export type DemoEssay = {
+  status?: EssayStatus;
+  draft?: string;
+  feedback?: string;
+};
+
+export type DemoActivity = {
+  title: string;
+  hours?: number;
+  description?: string;
+  /** Filled in means it's one of the most meaningful. */
+  meaning?: string;
 };
