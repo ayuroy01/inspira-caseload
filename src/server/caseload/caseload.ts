@@ -28,6 +28,8 @@ export type CaseloadEntry = {
   lastSession: string;
   lastSessionDay: IsoDate | null;
   nextSession: string | null;
+  /** The nearest one still open, even if its day has passed. */
+  nextDeadline: { title: string; when: string } | null;
   openTasks: OpenTask[];
 };
 
@@ -78,9 +80,24 @@ export async function getCaseload(
         : "No sessions yet",
       lastSessionDay: lastDay,
       nextSession: nextSessionLabel(row, now),
+      nextDeadline: nextDeadline(row, today),
       openTasks: openTasks(row, today),
     };
   });
+}
+
+function nextDeadline(
+  row: StudentRow,
+  today: IsoDate,
+): CaseloadEntry["nextDeadline"] {
+  // Deadlines come soonest first.
+  const next = row.deadlines.find(({ completedAt }) => completedAt === null);
+  if (!next) return null;
+  const when = relativeDay(toIsoDate(next.dueOn), today);
+  return {
+    title: next.title,
+    when: next.isEstimated ? `${when}, estimated` : when,
+  };
 }
 
 function nextSessionLabel(row: StudentRow, now: Date): string | null {

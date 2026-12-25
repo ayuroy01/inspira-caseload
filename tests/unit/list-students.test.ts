@@ -22,6 +22,7 @@ function entry(
     lastSession: "",
     lastSessionDay: null,
     nextSession: null,
+    nextDeadline: null,
     openTasks: [],
     ...changes,
   };

@@ -8,9 +8,14 @@ const COLUMNS = [
   "Stage",
   "Group",
   "Why",
+  "Next deadline",
+  "Tasks owed",
   "Last session",
   "Next session",
 ];
+
+/** Its own column when there is room. Otherwise it sits under the name. */
+const STAGE_COLUMN = "hidden 2xl:table-cell";
 
 /** The wide-screen form of the list: one row each, easy to compare. */
 export function StudentTable({
@@ -27,7 +32,11 @@ export function StudentTable({
         <thead>
           <tr className="border-b border-line text-sm text-soft">
             {COLUMNS.map((column) => (
-              <th key={column} scope="col" className="px-3 py-2 font-semibold">
+              <th
+                key={column}
+                scope="col"
+                className={`px-3 py-2 font-semibold ${column === "Stage" ? STAGE_COLUMN : ""}`}
+              >
                 {column}
               </th>
             ))}
@@ -36,19 +45,37 @@ export function StudentTable({
         <tbody className="divide-y divide-line">
           {students.map((student) => (
             <tr key={student.id} className="hover:bg-page">
-              <th scope="row" className="px-3 font-bold">
+              <th scope="row" className="px-3 py-1.5 font-bold">
                 <Link
                   href={`/students/${student.id}`}
-                  className="flex min-h-11 items-center underline-offset-4 hover:underline"
+                  className="inline-flex min-h-6 items-center underline-offset-4 hover:underline 2xl:min-h-8"
                 >
                   {student.name}
                 </Link>
+                <span className="block font-normal text-soft 2xl:hidden">
+                  {student.stageLabel}
+                </span>
               </th>
-              <td className="px-3 py-1.5 text-soft">{student.stageLabel}</td>
+              <td className={`px-3 py-1.5 text-soft ${STAGE_COLUMN}`}>
+                {student.stageLabel}
+              </td>
               <td className="px-3 py-1.5">
                 <GroupPill group={student.group} />
               </td>
               <td className="px-3 py-1.5">{student.flags[0]?.reason}</td>
+              <td className="px-3 py-1.5">
+                {student.nextDeadline ? (
+                  <>
+                    {student.nextDeadline.title}{" "}
+                    <span className="text-soft">
+                      ({student.nextDeadline.when})
+                    </span>
+                  </>
+                ) : (
+                  <span className="text-soft">None</span>
+                )}
+              </td>
+              <td className="px-3 py-1.5">{student.openTasks.length}</td>
               <td className="px-3 py-1.5">
                 {/* The column heading already says "Last session". */}
                 {student.lastSessionDay

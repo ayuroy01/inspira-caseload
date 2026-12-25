@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { GroupPill } from "@/components/ui/group-pill";
-import { shortDate } from "@/lib/words";
+import { countOf, shortDate } from "@/lib/words";
 import type { CaseloadEntry } from "@/server/caseload/caseload";
 
 export function StudentItem({
@@ -28,6 +28,15 @@ export function StudentItem({
       </div>
       <p className="text-soft">{student.stageLabel}</p>
       {reason && <p>{reason}</p>}
+      {student.nextDeadline && (
+        <p className="text-soft">
+          Next deadline: {student.nextDeadline.title} (
+          {student.nextDeadline.when})
+        </p>
+      )}
+      <p className="text-soft">
+        {countOf(student.openTasks.length, "task")} owed
+      </p>
       <p className="text-soft">{student.lastSession}</p>
       <p className="text-soft">
         {student.nextSession
