@@ -24,8 +24,9 @@ it resets itself every night.
   progress. Every one of these can be undone.
 - **A student's page** has their tasks, deadlines, sessions and numbers, and
   asks "which is right?" when two sources disagree.
-- **An application page** for each student keeps essay drafts with your feedback,
-  checks activities against the AMCAS limits, and lists what's left to submit.
+- **An application page** for each student. Read essay drafts and leave feedback,
+  check activities against the AMCAS limits and the student's own hours, see what
+  to ask about each one, and see what's left before submitting.
 - **Add a task** when a student owes you something new, tick it off, or move its
   date.
 - **All students** shows everyone's stage, next deadline, tasks owed and sessions
@@ -35,7 +36,7 @@ it resets itself every night.
 
 ## Who needs attention first
 
-Seven small rules each look for one kind of problem. A rule gives a reason, a
+Eight small rules each look for one kind of problem. A rule gives a reason, a
 next step and one of two levels.
 
 | Rule                                     | Needs you now           | Keep an eye on         |
@@ -43,6 +44,7 @@ next step and one of two levels.
 | Deadline with unfinished work            | Passed, or in 7 days    | In 21 days             |
 | Interview with no practice interview     | In 14 days              | In 21 days             |
 | Late task                                | Over 7 days late        | 1 to 7 days late       |
+| Finished draft waiting for you to read   | 14 days                 | 7 days                 |
 | No session lately, and nothing booked    | 6 weeks                 | 3 weeks                |
 | No MCAT score, and no workable test date | Applications in 90 days | Applications in a year |
 | Sources disagree about a detail          |                         | Always                 |
@@ -89,7 +91,9 @@ The counselor has 20 minutes, so:
   open student on the right, with one main button. Finish one and the next opens.
 - **Undo instead of "are you sure?"** It's faster, and mistakes cost nothing.
 - **Progress is saved.** An interrupted review picks up where it stopped.
-- **Three screens.** One sharp weekly review beats many shallow features.
+- **Few screens.** One sharp weekly review beats many shallow features.
+- **The counselor gives the feedback.** The app checks limits, hours and gaps. It
+  never judges the writing.
 - **Everyday words.** Color never carries meaning on its own.
 - **Phones get the same features** in one column, with large buttons.
 
@@ -146,7 +150,9 @@ GitHub Actions runs all of these on every push.
 - **Profiles can't be edited, and deadlines can't be added.** The app covers the
   weekly review, not data entry.
 - **Students can't log in.** The counselor pastes in drafts and activities.
-- **Essays don't affect who comes first.** Their due dates are tasks, and those do.
+- **The application checks follow AMCAS**, which most MD programs use. DO, Texas
+  and MD/PhD applications have extra or different rules.
+- **Only the latest draft is kept.** Saving a new one replaces the old one.
 - **Booking only saves the session here.** It doesn't message the student.
 - **Two people editing at once:** the last change wins.
 - **The whole caseload is ranked on every visit.** That's quick for one
@@ -154,6 +160,6 @@ GitHub Actions runs all of these on every push.
 
 ## Next
 
-Editing profiles, adding deadlines and importing a spreadsheet, then optional AI
-feedback on AMCAS experience descriptions. It would point out strengths, gaps
-and questions to ask, and never affect who comes first.
+Editing profiles, adding deadlines, importing a spreadsheet and keeping earlier
+drafts. Then optional AI suggestions on activity descriptions, which the
+counselor could use or ignore. They would never affect who comes first.

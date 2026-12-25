@@ -77,15 +77,24 @@ Code: [`src/components/student`](../src/components/student)
 One page for the writing side, opened from "Essays and activities" on the
 student's page.
 
-| Part             | What it does                                                                   |
-| ---------------- | ------------------------------------------------------------------------------ |
-| Ready to submit? | Checks the essay, activities, letters, transcript, MCAT score and school list  |
-| Essays           | Keeps each draft with your feedback, a character count and where it stands     |
-| Activities       | Names what's missing or too long, using the real AMCAS limits, and what to ask |
+| Part             | What it does                                                                       |
+| ---------------- | ---------------------------------------------------------------------------------- |
+| Ready to submit? | What AMCAS needs first, then what can come later, such as letters                  |
+| Essays           | Read each draft, leave feedback, and see its length, due date and whose turn it is |
+| Activities       | Names what's missing or too long, and hours that don't match the profile           |
 
-If nobody has said whether letters are done, it says "Not known" rather than
-guessing. Once the main application is in, the checklist shows school essays
-instead.
+- **A draft that waits too long** moves the student up in This week, and "Read
+  the draft" leads straight to it. Leaving feedback hands it back to the student.
+- **Each kind of activity** comes with its own questions to ask. For research:
+  "What was the question, in one plain sentence?"
+- **Only the counselor can say** the school list, letters and transcripts are
+  ready. Until then it says "Not known" rather than guessing.
+- **Once the main application is in,** the checklist shows school essays instead.
+- **Closing a form with unsaved words** asks first.
+
+The limits come from the
+[2027 AMCAS guide](https://students-residents.aamc.org/media/11616/download) and
+sit in one file, [`amcas.ts`](../src/lib/application/amcas.ts).
 
 Code: [`src/components/application`](../src/components/application), with the
 checks in [`src/lib/application`](../src/lib/application)
@@ -147,7 +156,7 @@ opposite request.
 
 ## 4. How it decides who comes first
 
-Seven rules each look for one problem. The
+Eight rules each look for one problem. The
 [README has the table](../README.md#who-needs-attention-first) with every cutoff.
 
 - One serious reason puts a student in "needs you now".
@@ -212,49 +221,51 @@ erDiagram
   Student ||--o{ Essay : "writes"
   Student ||--o{ Activity : "lists"
   Deadline |o--o{ Task : "needs"
+  Deadline |o--o{ Essay : "needs"
 ```
 
 | Table          | What it holds                                                          |
 | -------------- | ---------------------------------------------------------------------- |
-| `Student`      | Name, pronouns, stage, school, goals, values and other simple details  |
+| `Student`      | Name, stage, school, goals and other simple details, and what's ready  |
 | `Fact`         | Details that arrive messy: GPA, MCAT, hours, graduation date           |
 | `Task`         | Something the student owes the counselor                               |
 | `Deadline`     | A date set by someone else, such as a school                           |
 | `Session`      | Past and upcoming sessions, with notes                                 |
 | `Review`       | The counselor's weekly tick, note and snooze. One per student per week |
 | `TargetSchool` | Schools on the student's list, and where each application stands       |
-| `Essay`        | One draft, its limit, the counselor's feedback and where it stands     |
-| `Activity`     | One entry for the AMCAS activities section                             |
+| `Essay`        | One draft, its limit, feedback, where it stands and when it arrived    |
+| `Activity`     | One entry for the AMCAS activities section, with its kind and feedback |
 
-Tasks can point to the deadline they feed. That's how the app can say "due in 7
+Tasks and essays can point to the deadline they feed. That's how the app can say "due in 7
 days, essays not finished" instead of only "due in 7 days".
 
 Schema: [`prisma/schema.prisma`](../prisma/schema.prisma)
 
 ## 7. The endpoints
 
-| Request                             | What it does                           |
-| ----------------------------------- | -------------------------------------- |
-| `GET /api/students`                 | The list, with search, filter and sort |
-| `GET /api/students/:id`             | One student                            |
-| `POST /api/students/:id/sessions`   | Book a session                         |
-| `PATCH /api/sessions/:id`           | Say whether it happened, add notes     |
-| `DELETE /api/sessions/:id`          | Cancel a booking                       |
-| `POST /api/students/:id/tasks`      | Add a task                             |
-| `PATCH /api/tasks/:id`              | Tick off a task or move its date       |
-| `DELETE /api/tasks/:id`             | Take back an open task                 |
-| `PATCH /api/deadlines/:id`          | Mark a deadline done                   |
-| `PATCH /api/facts/:id`              | Confirm which value is right           |
-| `PUT /api/students/:id/review`      | Mark reviewed, add a note or snooze    |
-| `DELETE /api/students/:id/review`   | Put the student back on the list       |
-| `POST /api/students/:id/essays`     | Add an essay                           |
-| `PUT /api/essays/:id`               | Save a draft, feedback or status       |
-| `DELETE /api/essays/:id`            | Remove an essay                        |
-| `POST /api/students/:id/activities` | Add an activity                        |
-| `PUT /api/activities/:id`           | Save an activity                       |
-| `DELETE /api/activities/:id`        | Remove an activity                     |
-| `POST /api/demo/reset`              | Restore the sample data                |
-| `GET /api/health`                   | Is the app running?                    |
+| Request                               | What it does                           |
+| ------------------------------------- | -------------------------------------- |
+| `GET /api/students`                   | The list, with search, filter and sort |
+| `GET /api/students/:id`               | One student                            |
+| `POST /api/students/:id/sessions`     | Book a session                         |
+| `PATCH /api/sessions/:id`             | Say whether it happened, add notes     |
+| `DELETE /api/sessions/:id`            | Cancel a booking                       |
+| `POST /api/students/:id/tasks`        | Add a task                             |
+| `PATCH /api/tasks/:id`                | Tick off a task or move its date       |
+| `DELETE /api/tasks/:id`               | Take back an open task                 |
+| `PATCH /api/deadlines/:id`            | Mark a deadline done                   |
+| `PATCH /api/facts/:id`                | Confirm which value is right           |
+| `PUT /api/students/:id/review`        | Mark reviewed, add a note or snooze    |
+| `DELETE /api/students/:id/review`     | Put the student back on the list       |
+| `POST /api/students/:id/essays`       | Add an essay                           |
+| `PUT /api/essays/:id`                 | Save a draft, feedback or status       |
+| `DELETE /api/essays/:id`              | Remove an essay                        |
+| `POST /api/students/:id/activities`   | Add an activity                        |
+| `PUT /api/activities/:id`             | Save an activity                       |
+| `DELETE /api/activities/:id`          | Remove an activity                     |
+| `PATCH /api/students/:id/application` | Mark letters or another part ready     |
+| `POST /api/demo/reset`                | Restore the sample data                |
+| `GET /api/health`                     | Is the app running?                    |
 
 They all answer the same way: `{ data }` when it works, or
 `{ error: { code, message } }` when it doesn't.
@@ -299,9 +310,9 @@ Code: [`src/app/api`](../src/app/api), with the shared wrapper in
 
 | Kind     | Tests | What they cover                                                         |
 | -------- | ----- | ----------------------------------------------------------------------- |
-| Unit     | 160   | Each rule at its exact cutoff, reading messy text, dates and time zones |
-| Database | 37    | Saving, undoing, and refusing what shouldn't be saved                   |
-| Browser  | 92    | The real app on a desktop and a phone, including accessibility          |
+| Unit     | 173   | Each rule at its exact cutoff, reading messy text, dates and time zones |
+| Database | 40    | Saving, undoing, and refusing what shouldn't be saved                   |
+| Browser  | 102   | The real app on a desktop and a phone, including accessibility          |
 
 Cutoffs are tested on both sides. If a rule changes at 7 days, there's a test for
 day 7 and one for day 8.
