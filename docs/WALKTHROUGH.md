@@ -35,6 +35,7 @@ The home page, and where the 20 minutes are spent.
 
 | Feature        | What it does                                                                 |
 | -------------- | ---------------------------------------------------------------------------- |
+| Drafts to read | Names everyone whose essay or activity is waiting, and opens it in one click |
 | Three groups   | Needs you now, keep an eye on, on track. Most pressing first                 |
 | A reason       | Says why in plain words, such as "MCAT test day is in 6 days"                |
 | A next step    | One main button that fits the reason, such as "Book a practice interview"    |
@@ -53,8 +54,8 @@ Code: [`src/components/week`](../src/components/week)
 
 ![All students](all-students.png)
 
-The whole caseload in one table: stage, group, reason, next deadline, tasks
-owed, last session and next session. Search by name, filter by stage, or sort by
+The whole caseload in one table: stage, how far the application is, group,
+reason, next deadline, tasks owed, last session and next session. Search by name, filter by stage, or sort by
 longest since a session. Click anywhere on a line to open that student.
 
 Code: [`src/components/students`](../src/components/students)
@@ -81,20 +82,40 @@ student's page.
 | ---------------- | ---------------------------------------------------------------------------------- |
 | Ready to submit? | What AMCAS needs first, then what can come later, such as letters                  |
 | Essays           | Read each draft, leave feedback, and see its length, due date and whose turn it is |
-| Activities       | Names what's missing or too long, and hours that don't match the profile           |
+| What changed     | Marks the words added and removed since the last draft                             |
+| Earlier drafts   | The last five, each with the feedback it got                                       |
+| Activities       | Names what AMCAS still needs, and hours that don't match the profile               |
+| Spread           | Hours by side: clinical, volunteering, research, leading and teaching              |
+
+An essay goes back and forth between two people. So does an activity:
+
+```mermaid
+flowchart LR
+  S[With the student] -->|Add the next draft| C[Waiting for you to read]
+  C -->|Give feedback| S
+  C -->|Mark it final| F[Final]
+```
 
 - **A draft that waits too long** moves the student up in This week, and "Read
   the draft" leads straight to it. Leaving feedback hands it back to the student.
-- **Each kind of activity** comes with its own questions to ask. For research:
-  "What was the question, in one plain sentence?"
-- **Only the counselor can say** the school list, letters and transcripts are
-  ready. Until then it says "Not known" rather than guessing.
+- **Tasks keep up by themselves.** Feedback comes with a day for the next draft,
+  which becomes a task. When the draft comes in, that task is ticked off. The
+  message says which one, and undo brings it back.
+- **"Looks good"** waves an activity through in one click, since most of the 15
+  only need a nod.
+- **Copy feedback** puts it on the clipboard, because students don't sign in here.
+- **Each of the 19 AMCAS experience types** comes with its own questions to ask.
+  For research: "What was the question, in one plain sentence?"
+- **Only the counselor can say** the coursework, activities, school list, letters
+  and transcripts are ready. Until then it says "Not known" rather than guessing.
 - **Once the main application is in,** the checklist shows school essays instead.
 - **Closing a form with unsaved words** asks first.
 
 The limits come from the
-[2027 AMCAS guide](https://students-residents.aamc.org/media/11616/download) and
-sit in one file, [`amcas.ts`](../src/lib/application/amcas.ts).
+[2027 AMCAS guide](https://students-residents.aamc.org/media/11616/download), and
+the experience types from the
+[2027 application workbook](https://students-residents.aamc.org/media/13376/download).
+Both sit in one file, [`amcas.ts`](../src/lib/application/amcas.ts).
 
 Code: [`src/components/application`](../src/components/application), with the
 checks in [`src/lib/application`](../src/lib/application)
@@ -152,7 +173,10 @@ sequenceDiagram
 Every button uses the same helper,
 [`action-provider.tsx`](../src/components/ui/action-provider.tsx). It sends the
 request, refreshes the page, shows the message and offers undo. Undo is just the
-opposite request.
+opposite request. If it fails, the message stays and offers to try again.
+
+Changes to one student's application take turns, so two open tabs can't both take
+the last free place.
 
 ## 4. How it decides who comes first
 
@@ -222,6 +246,9 @@ erDiagram
   Student ||--o{ Activity : "lists"
   Deadline |o--o{ Task : "needs"
   Deadline |o--o{ Essay : "needs"
+  Essay |o--o{ Task : "asks for"
+  Activity |o--o{ Task : "asks for"
+  Essay ||--o{ EarlierDraft : "replaced"
 ```
 
 | Table          | What it holds                                                          |
@@ -234,10 +261,12 @@ erDiagram
 | `Review`       | The counselor's weekly tick, note and snooze. One per student per week |
 | `TargetSchool` | Schools on the student's list, and where each application stands       |
 | `Essay`        | One draft, its limit, feedback, where it stands and when it arrived    |
-| `Activity`     | One entry for the AMCAS activities section, with its kind and feedback |
+| `EarlierDraft` | A draft that a newer one replaced, with the feedback it got            |
+| `Activity`     | One AMCAS entry: type, dates, place, contact, hours, text and feedback |
 
-Tasks and essays can point to the deadline they feed. That's how the app can say "due in 7
-days, essays not finished" instead of only "due in 7 days".
+Tasks and essays can point to the deadline they feed. That's how the app can say
+"due in 7 days, 1 essay with the student" instead of only "due in 7 days". A task
+can also point to the essay or activity it asks for, so it knows when it's done.
 
 Schema: [`prisma/schema.prisma`](../prisma/schema.prisma)
 
@@ -268,7 +297,8 @@ Schema: [`prisma/schema.prisma`](../prisma/schema.prisma)
 | `GET /api/health`                     | Is the app running?                    |
 
 They all answer the same way: `{ data }` when it works, or
-`{ error: { code, message } }` when it doesn't.
+`{ error: { code, message } }` when it doesn't. Only the health check is simpler,
+because monitoring tools read it.
 
 Code: [`src/app/api`](../src/app/api), with the shared wrapper in
 [`src/server/api.ts`](../src/server/api.ts)
@@ -310,9 +340,9 @@ Code: [`src/app/api`](../src/app/api), with the shared wrapper in
 
 | Kind     | Tests | What they cover                                                         |
 | -------- | ----- | ----------------------------------------------------------------------- |
-| Unit     | 173   | Each rule at its exact cutoff, reading messy text, dates and time zones |
-| Database | 40    | Saving, undoing, and refusing what shouldn't be saved                   |
-| Browser  | 102   | The real app on a desktop and a phone, including accessibility          |
+| Unit     | 214   | Each rule at its exact cutoff, reading messy text, dates and time zones |
+| Database | 62    | Saving, undoing, and refusing what shouldn't be saved                   |
+| Browser  | 132   | The real app on a desktop and a phone, including accessibility          |
 
 Cutoffs are tested on both sides. If a rule changes at 7 days, there's a test for
 day 7 and one for day 8.
@@ -351,7 +381,7 @@ Most features follow the same path. "Add a task" is a good example to read:
 | Step                         | Where                                                                                                           |
 | ---------------------------- | --------------------------------------------------------------------------------------------------------------- |
 | 1. Say what input is allowed | `addTaskSchema` in [`requests.ts`](../src/lib/requests.ts)                                                      |
-| 2. Write the change          | `addTask` in [`actions.ts`](../src/server/caseload/actions.ts)                                                  |
+| 2. Write the change          | `addTask` in [`task-changes.ts`](../src/server/caseload/task-changes.ts)                                        |
 | 3. Give it an address        | [`tasks/route.ts`](../src/app/api/students/%5Bid%5D/tasks/route.ts)                                             |
 | 4. Build the form            | [`add-task-form.tsx`](../src/components/week/add-task-form.tsx)                                                 |
 | 5. Put it on the screen      | [`add-task-button.tsx`](../src/components/week/add-task-button.tsx)                                             |
