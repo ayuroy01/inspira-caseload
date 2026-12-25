@@ -17,11 +17,11 @@ export function StudentRow({
 }) {
   const { run, isBusy } = useAction();
   return (
-    <li className="flex items-center justify-between gap-4 py-2">
+    <li className="relative -mx-2 flex items-center justify-between gap-4 rounded-md px-2 py-2 hover:bg-brand-tint">
       <div className="min-w-0">
         <Link
           href={`/students/${student.id}`}
-          className="font-medium underline-offset-4 hover:underline"
+          className="stretched-link font-medium underline-offset-4 hover:underline"
         >
           {student.name}
         </Link>
@@ -33,7 +33,7 @@ export function StudentRow({
           disabled={isBusy}
           aria-label={`Put ${student.name} back on the list`}
           onClick={() => void run(putBackAction(student))}
-          className="min-h-11 shrink-0 px-2 font-medium text-brand underline underline-offset-4"
+          className="relative min-h-11 shrink-0 px-2 font-medium text-brand underline underline-offset-4"
         >
           Put back
         </button>

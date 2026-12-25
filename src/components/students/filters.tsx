@@ -1,5 +1,5 @@
 import { Button } from "@/components/ui/button";
-import { Field, inputLook } from "@/components/ui/field";
+import { Field, inputLook, Select } from "@/components/ui/field";
 import { STAGE_LABELS } from "@/lib/labels";
 import type { ListStudents } from "@/lib/requests";
 
@@ -24,21 +24,21 @@ export function Filters({ query }: { query: ListStudents }) {
       </div>
       <div className="grid gap-3 sm:grid-cols-2 lg:w-2/5 lg:shrink-0">
         <Field label="Stage">
-          <select name="stage" defaultValue={query.stage} className={inputLook}>
+          <Select name="stage" defaultValue={query.stage}>
             <option value="">Any stage</option>
             {Object.entries(STAGE_LABELS).map(([value, label]) => (
               <option key={value} value={value}>
                 {label}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
         <Field label="Sort by">
-          <select name="sort" defaultValue={query.sort} className={inputLook}>
+          <Select name="sort" defaultValue={query.sort}>
             <option value="attention">Needs attention first</option>
             <option value="name">Name</option>
             <option value="quiet">Longest since a session</option>
-          </select>
+          </Select>
         </Field>
       </div>
       <Button type="submit" look="primary" className="w-full sm:w-auto">

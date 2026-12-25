@@ -2,6 +2,7 @@
 
 import { useAction, type Action } from "@/components/ui/action-provider";
 import { Button } from "@/components/ui/button";
+import { DateInput } from "@/components/ui/field";
 import { shortDate } from "@/lib/words";
 import type { CaseloadEntry, OpenTask } from "@/server/caseload/caseload";
 
@@ -95,8 +96,7 @@ function NewDate({
         if (typeof day === "string" && day) onChoose(day);
       }}
     >
-      <input
-        type="date"
+      <DateInput
         name="day"
         required
         min={today}

@@ -6,6 +6,9 @@ attention first. Caseload answers that, and says why.
 
 **Live demo: https://inspira-caseload.vercel.app** (no login)
 
+**[Full walkthrough](docs/WALKTHROUGH.md):** every feature, how it works inside,
+and everything it's built with.
+
 ![The weekly review on a computer and a phone](docs/this-week.png)
 
 All student data is fictional. The demo is shared, so other visitors' changes
@@ -24,7 +27,8 @@ it resets itself every night.
 - **Add a task** when a student owes you something new, tick it off, or move its
   date.
 - **All students** shows everyone's stage, next deadline, tasks owed and sessions
-  in one table. It can be searched, filtered and sorted.
+  in one table. It can be searched, filtered and sorted. Click anywhere on a line
+  to open the student.
 - **Dark mode** is one click in the top bar, and is remembered.
 
 ## Who needs attention first

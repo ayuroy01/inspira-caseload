@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useAction } from "@/components/ui/action-provider";
 import { Button } from "@/components/ui/button";
-import { Field, inputLook } from "@/components/ui/field";
+import { DateInput, Field, inputLook } from "@/components/ui/field";
 import { MAX_TASK_LENGTH } from "@/lib/config";
 import { addDays } from "@/lib/dates";
 
@@ -55,8 +55,7 @@ export function AddTaskForm({
         />
       </Field>
       <Field label="Due (optional)">
-        <input
-          type="date"
+        <DateInput
           min={today}
           max={addDays(today, 365)}
           className={inputLook}

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { GroupPill } from "@/components/ui/group-pill";
 import { shortDate } from "@/lib/words";
 import type { CaseloadEntry } from "@/server/caseload/caseload";
+import { LinkRow } from "./link-row";
 
 const COLUMNS = [
   "Student",
@@ -44,7 +45,7 @@ export function StudentTable({
         </thead>
         <tbody className="divide-y divide-line">
           {students.map((student) => (
-            <tr key={student.id} className="hover:bg-page">
+            <LinkRow key={student.id} href={`/students/${student.id}`}>
               <th scope="row" className="px-3 py-1.5 font-bold">
                 <Link
                   href={`/students/${student.id}`}
@@ -92,7 +93,7 @@ export function StudentTable({
                   </span>
                 )}
               </td>
-            </tr>
+            </LinkRow>
           ))}
         </tbody>
       </table>
