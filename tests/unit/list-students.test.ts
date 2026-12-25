@@ -11,12 +11,14 @@ function entry(
     id: name,
     name,
     firstName: name,
+    officialName: null,
     stage: "WRITING",
     stageLabel: "Writing the application",
     cycleYear: 2028,
     group: "on-track",
     flags: [],
     movedUpBySeveral: false,
+    mainReason: null,
     snoozedUntil: null,
     review: null,
     isReviewed: false,
@@ -26,7 +28,9 @@ function entry(
     nextDeadline: null,
     openTasks: [],
     draftsToRead: 0,
+    readFirst: "essays",
     lastNote: null,
+    lastReviewNote: null,
     ...changes,
   };
 }
@@ -62,6 +66,19 @@ describe("listStudents", () => {
       page: 1,
       pageCount: 1,
     });
+  });
+
+  it("finds a name typed on a phone, or the one on record", () => {
+    const names = [
+      entry("Sinead O'Brien"),
+      entry("Liv Berg", { officialName: "Olivia Berg" }),
+    ];
+    const find = (search: string) =>
+      listStudents(names, {
+        ...{ search, stage: "", sort: "attention", page: 1, pageSize: 20 },
+      }).students.map(({ name }) => name);
+    expect(find("o’brien")).toEqual(["Sinead O'Brien"]);
+    expect(find("olivia")).toEqual(["Liv Berg"]);
   });
 
   it("filters by a real stage and ignores an unknown one", () => {

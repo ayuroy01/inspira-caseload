@@ -15,7 +15,9 @@ export function listStudents(
   const byStage = Object.hasOwn(STAGE_LABELS, stage);
   const matches = caseload.filter(
     (student) =>
-      plain(student.name).includes(wanted) &&
+      [student.name, student.officialName].some(
+        (name) => name && plain(name).includes(wanted),
+      ) &&
       (!byStage || student.stage === stage),
   );
 
@@ -39,7 +41,11 @@ export function listStudents(
   };
 }
 
-/** Lower case with accents removed, so "zoe" finds "Zoë". */
+/** Lower case, no accents and one kind of apostrophe: "zoe" finds "Zoë". */
 function plain(text: string): string {
-  return text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  return text
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .replace(/[‘’ʼ]/g, "'")
+    .toLowerCase();
 }

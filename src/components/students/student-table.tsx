@@ -7,6 +7,7 @@ import { LinkRow } from "./link-row";
 const COLUMNS = [
   "Student",
   "Stage",
+  "Application",
   "Group",
   "Why",
   "Next deadline",
@@ -15,20 +16,23 @@ const COLUMNS = [
   "Next session",
 ];
 
-/** Its own column when there is room. Otherwise it sits under the name. */
-const STAGE_COLUMN = "hidden 2xl:table-cell";
+/** Columns of their own when there is room. Otherwise they sit under the name. */
+const WIDE_ONLY = ["Stage", "Application"];
+const WIDE_COLUMN = "hidden 2xl:table-cell";
 
 /** The wide-screen form of the list: one row each, easy to compare. */
 export function StudentTable({
   students,
+  readiness,
   today,
 }: {
   students: CaseloadEntry[];
+  readiness: Record<string, string>;
   today: string;
 }) {
   return (
     <div className="mt-4 hidden overflow-hidden rounded-lg border border-line bg-card lg:block">
-      <table className="w-full border-collapse text-left break-words">
+      <table className="w-full border-collapse text-left wrap-anywhere">
         <caption className="sr-only">All students</caption>
         <thead>
           <tr className="border-b border-line text-sm text-soft">
@@ -36,7 +40,7 @@ export function StudentTable({
               <th
                 key={column}
                 scope="col"
-                className={`px-3 py-2 font-semibold ${column === "Stage" ? STAGE_COLUMN : ""}`}
+                className={`px-3 py-2 font-semibold ${WIDE_ONLY.includes(column) ? WIDE_COLUMN : ""}`}
               >
                 {column}
               </th>
@@ -46,7 +50,7 @@ export function StudentTable({
         <tbody className="divide-y divide-line">
           {students.map((student) => (
             <LinkRow key={student.id} href={`/students/${student.id}`}>
-              <th scope="row" className="px-3 py-1.5 font-bold">
+              <th scope="row" className="min-w-40 px-3 py-1.5 font-bold">
                 <Link
                   href={`/students/${student.id}`}
                   className="inline-flex min-h-6 items-center underline-offset-4 hover:underline 2xl:min-h-8"
@@ -55,15 +59,20 @@ export function StudentTable({
                 </Link>
                 <span className="block font-normal text-soft 2xl:hidden">
                   {student.stageLabel}
+                  <br />
+                  {readiness[student.id]}
                 </span>
               </th>
-              <td className={`px-3 py-1.5 text-soft ${STAGE_COLUMN}`}>
+              <td className={`px-3 py-1.5 text-soft ${WIDE_COLUMN}`}>
                 {student.stageLabel}
+              </td>
+              <td className={`px-3 py-1.5 ${WIDE_COLUMN}`}>
+                {readiness[student.id]}
               </td>
               <td className="px-3 py-1.5">
                 <GroupPill group={student.group} />
               </td>
-              <td className="px-3 py-1.5">{student.flags[0]?.reason}</td>
+              <td className="px-3 py-1.5">{student.mainReason}</td>
               <td className="px-3 py-1.5">
                 {student.nextDeadline ? (
                   <>
