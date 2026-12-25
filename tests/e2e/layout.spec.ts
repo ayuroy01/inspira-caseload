@@ -41,6 +41,17 @@ test.describe("list and panel", () => {
     await expect(panel(page, "Sofia Marchetti")).toHaveCount(0);
   });
 
+  test("fixing one reason keeps the student on screen", async ({ page }) => {
+    // She has more than one reason, so she only moves down the list.
+    const hannah = panel(page, "Hannah Lindqvist");
+    await hannah.getByRole("button", { name: "Add a task" }).click();
+    const sheet = page.getByRole("dialog");
+    await sheet.getByRole("textbox").first().fill("Call the school");
+    await sheet.getByRole("button", { name: "Add it" }).click();
+    await expect(page.getByRole("status")).toContainText("Task added");
+    await expect(hannah).toBeVisible();
+  });
+
   test("only one button is filled", async ({ page }) => {
     await expect(needsYouNow(page)).toBeVisible();
     const filled = await page
@@ -138,11 +149,18 @@ test("a very long word never pushes a page sideways", async ({ page }) => {
   await post("liam-osullivan/activities", {
     kind: "OTHER",
     title: word,
+    dates: word,
+    organization: word,
+    contact: word,
     hours: 1,
+    hoursToCome: null,
     description: word,
     isMostMeaningful: false,
     meaning: "",
     feedback: word,
+    receivedOn: null,
+    nextDue: null,
+    reopen: null,
   });
   for (const path of [
     "/",

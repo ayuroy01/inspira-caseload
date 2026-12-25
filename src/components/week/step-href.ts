@@ -1,7 +1,9 @@
-import type { NextStep } from "@/lib/priority/types";
+import type { ApplicationSection, NextStep } from "@/lib/priority/types";
 
-export const applicationHref = (studentId: string) =>
-  `/students/${studentId}/application#essays`;
+export const applicationHref = (
+  studentId: string,
+  section: ApplicationSection,
+) => `/students/${studentId}/application#${section}`;
 
 /** Where a step that opens a page leads. Null when it opens a form instead. */
 export function stepHref(step: NextStep, studentId: string): string | null {
@@ -9,7 +11,7 @@ export function stepHref(step: NextStep, studentId: string): string | null {
     return `/students/${studentId}#${step.section}`;
   }
   if (step.action === "open-application") {
-    return applicationHref(studentId);
+    return applicationHref(studentId, step.section);
   }
   return null;
 }

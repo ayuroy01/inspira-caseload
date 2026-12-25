@@ -18,7 +18,7 @@ export function Reasons({
       )}
       <ul className="space-y-2">
         {flags.map((flag, index) => (
-          <li key={flag.key}>
+          <li key={`${index}-${flag.reason}`}>
             <span
               className={`font-semibold ${isUrgent && index === 0 ? "text-now" : ""}`}
             >

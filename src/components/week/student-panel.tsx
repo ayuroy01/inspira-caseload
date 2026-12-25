@@ -52,6 +52,14 @@ export function StudentPanel({
           {student.lastNote}
         </p>
       )}
+      {student.lastReviewNote && (
+        <p className="mt-4 whitespace-pre-line text-soft">
+          <span className="font-semibold">
+            Your note, {student.lastReviewNote.weekLabel.toLowerCase()}:
+          </span>{" "}
+          {student.lastReviewNote.text}
+        </p>
+      )}
 
       <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2">
         <h3 className="text-lg font-semibold">

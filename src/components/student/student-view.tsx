@@ -1,11 +1,11 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { readySummary } from "@/components/application/summary";
 import { buttonLook } from "@/components/ui/button-look";
 import { Reasons } from "@/components/week/reasons";
+import { readySummary } from "@/lib/application/summary";
 import { AddTaskButton } from "@/components/week/add-task-button";
 import { stepHref } from "@/components/week/step-href";
-import { TaskList } from "@/components/week/task-list";
+import { DoneTasks, TaskList } from "@/components/week/task-list";
 import type { StudentDetail } from "@/server/caseload/student-detail";
 import { About } from "./about";
 import { BookButton } from "./book-button";
@@ -92,11 +92,7 @@ export function StudentView({
                   <summary className="min-h-11 py-2.5 font-medium">
                     Done ({student.doneTasks.length})
                   </summary>
-                  <ul className="space-y-1 text-soft">
-                    {student.doneTasks.map((task) => (
-                      <li key={task.id}>{task.title}</li>
-                    ))}
-                  </ul>
+                  <DoneTasks tasks={student.doneTasks} />
                 </details>
               )}
               <div className="mt-4">
@@ -127,6 +123,21 @@ export function StudentView({
           <Section id="sessions" title="Sessions">
             <Sessions sessions={student.sessions} />
           </Section>
+
+          {student.reviewNotes.length > 0 && (
+            <Section id="notes" title="Your notes">
+              <Card>
+                <ul className="divide-y divide-line">
+                  {student.reviewNotes.map((note) => (
+                    <li key={note.id} className="py-3 first:pt-0 last:pb-0">
+                      <p className="text-soft">{note.weekLabel}</p>
+                      <p className="whitespace-pre-line">{note.text}</p>
+                    </li>
+                  ))}
+                </ul>
+              </Card>
+            </Section>
+          )}
 
           {student.schools.length > 0 && (
             <Section

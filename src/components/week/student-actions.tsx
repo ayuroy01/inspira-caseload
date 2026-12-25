@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
 import { useAction } from "@/components/ui/action-provider";
 import { Button } from "@/components/ui/button";
 import { buttonLook } from "@/components/ui/button-look";
 import { Sheet } from "@/components/ui/sheet";
+import { useSheet } from "@/components/ui/use-sheet";
 import type { NextStep } from "@/lib/priority/types";
 import type { CaseloadEntry } from "@/server/caseload/caseload";
 import { AddTaskForm } from "./add-task-form";
@@ -35,8 +35,7 @@ export function StudentActions({
   isFilled?: boolean;
 }) {
   const { run, isBusy } = useAction();
-  const [view, setView] = useState<View | null>(null);
-  const close = () => setView(null);
+  const { name: view, show: setView, close } = useSheet<View>();
   const step = student.flags[0]?.nextStep;
 
   const nextStep = step && (

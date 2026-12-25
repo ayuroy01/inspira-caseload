@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
+import { useSheet } from "@/components/ui/use-sheet";
 import { BookSessionForm } from "@/components/week/book-session-form";
 import type { SessionKind } from "@/generated/prisma/enums";
 
@@ -17,12 +17,11 @@ export function BookButton({
   kind: SessionKind;
   look: "primary" | "secondary";
 }) {
-  const [isOpen, setIsOpen] = useState(false);
-  const close = () => setIsOpen(false);
+  const { name: isOpen, show, close } = useSheet();
 
   return (
     <>
-      <Button look={look} onClick={() => setIsOpen(true)}>
+      <Button look={look} onClick={() => show(true)}>
         Book a session
       </Button>
       {isOpen && (

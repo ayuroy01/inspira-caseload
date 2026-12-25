@@ -95,6 +95,55 @@ test("a new task shows up at once, and can be undone", async ({ page }) => {
   ).toBeVisible();
 });
 
+test("a task ticked off by mistake can go back later", async ({ page }) => {
+  await page.goto("/students/ruth-abramson");
+  const tasks = page.getByRole("region", { name: "Tasks", exact: true });
+  const title = "Two new letter writers confirmed";
+  await tasks.getByRole("button", { name: `Done: ${title}` }).click();
+  await expect(page.getByRole("status")).toContainText("Task done.");
+  // Long after the undo message has gone.
+  await page.reload();
+  await tasks.getByText(/^Done \(/).click();
+  await tasks
+    .getByRole("button", { name: `Not done after all: ${title}` })
+    .click();
+  await expect(
+    tasks.getByRole("button", { name: `Done: ${title}` }),
+  ).toBeVisible();
+});
+
+test("an undo that a lost connection stopped can be tried again", async ({
+  page,
+}) => {
+  await page
+    .getByRole("button", { name: "Mark reviewed: Hannah Lindqvist" })
+    .click();
+  const undo = page.getByRole("button", { name: "Undo" });
+  await expect(undo).toBeVisible();
+  await page.route("**/api/students/**", (route) => route.abort());
+  await undo.click();
+  const again = page.getByRole("button", { name: "Try again" });
+  await expect(again).toBeVisible();
+  await page.unroute("**/api/students/**");
+  await again.click();
+  await expect(page.getByText("Start with Hannah.")).toBeVisible();
+});
+
+test("the keyboard undoes too, and the note was kept", async ({ page }) => {
+  await choose(page, "Priya Raman", "Add a note");
+  const box = page.getByLabel("What do you want to remember?");
+  await box.fill("Call Thursday");
+  await page.getByRole("button", { name: "Save and mark reviewed" }).click();
+  const reviewed = section(page, /^Reviewed this week/);
+  await expect(reviewed).toContainText("Call Thursday");
+  const undo = page.getByRole("button", { name: "Undo" });
+  await expect(undo).toBeEnabled();
+  await undo.focus();
+  await page.keyboard.press("Control+z");
+  await expect(page.getByRole("status")).toContainText("Undone.");
+  await expect(reviewed).toHaveCount(0);
+});
+
 test("a note is kept with the review", async ({ page }) => {
   await choose(page, "Priya Raman", "Add a note");
   await page

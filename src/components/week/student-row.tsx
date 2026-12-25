@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useAction } from "@/components/ui/action-provider";
+import { Button } from "@/components/ui/button";
 import type { CaseloadEntry } from "@/server/caseload/caseload";
 import { putBackAction } from "./review-requests";
 
@@ -28,15 +29,15 @@ export function StudentRow({
         <p className="text-soft">{detail}</p>
       </div>
       {canPutBack && (
-        <button
-          type="button"
+        <Button
+          look="quiet"
           disabled={isBusy}
           aria-label={`Put back: ${student.name}`}
           onClick={() => void run(putBackAction(student))}
-          className="relative min-h-11 shrink-0 px-2 font-medium text-brand underline underline-offset-4"
+          className="relative shrink-0 px-2"
         >
           Put back
-        </button>
+        </Button>
       )}
     </li>
   );

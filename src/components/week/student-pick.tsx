@@ -21,9 +21,7 @@ export function StudentPick({
       >
         <span className={isNow ? "font-bold" : ""}>{student.name}</span>{" "}
         <span className={isNow ? "font-semibold text-now" : ""}>
-          {student.movedUpBySeveral
-            ? "Several smaller things at once"
-            : student.flags[0]?.reason}
+          {student.mainReason}
         </span>{" "}
         <span className="hidden text-soft 2xl:block">{student.stageLabel}</span>
       </button>

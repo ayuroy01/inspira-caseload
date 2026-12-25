@@ -136,10 +136,10 @@ function DraftsToRead({ students }: { students: CaseloadEntry[] }) {
   return (
     <p className="flex flex-wrap items-center gap-x-3">
       {countOf(count, "draft")} to read:
-      {students.map(({ id, name }) => (
+      {students.map(({ id, name, readFirst }) => (
         <Link
           key={id}
-          href={applicationHref(id)}
+          href={applicationHref(id, readFirst)}
           className="inline-flex min-h-11 items-center font-medium text-brand underline underline-offset-4 lg:min-h-8"
         >
           {name}

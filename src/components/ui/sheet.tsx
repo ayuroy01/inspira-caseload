@@ -53,14 +53,27 @@ export function Sheet({
     };
   }, [clearError]);
 
-  // Reloading or closing the tab would lose the writing just the same.
+  // Leaving would lose the writing just the same: reloading, closing the tab,
+  // or the browser's Back button. Browsers let a second Back through.
   useEffect(() => {
     if (!asksBeforeClosing) return;
-    const warn = (event: BeforeUnloadEvent) => {
+    const onReload = (event: BeforeUnloadEvent) => {
       if (hasChanges.current) event.preventDefault();
     };
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
+    const onBack = (event: NavigateEvent) => {
+      if (!hasChanges.current || event.navigationType !== "traverse") return;
+      if (!event.cancelable) return;
+      event.preventDefault();
+      setIsAsking(true);
+    };
+    // Missing in browsers from before 2026.
+    const navigation = "navigation" in window ? window.navigation : null;
+    window.addEventListener("beforeunload", onReload);
+    navigation?.addEventListener("navigate", onBack);
+    return () => {
+      window.removeEventListener("beforeunload", onReload);
+      navigation?.removeEventListener("navigate", onBack);
+    };
   }, [asksBeforeClosing]);
 
   function close() {

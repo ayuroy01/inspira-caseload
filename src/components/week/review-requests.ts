@@ -27,7 +27,9 @@ export function putBackAction({ id, firstName, review }: Reviewed): Action {
   const path = `/api/students/${id}/review`;
   return {
     request: { method: "DELETE", path },
-    done: `${firstName} is back on the list.`,
+    done: review?.note
+      ? `${firstName} is back on the list. Your note went with the review.`
+      : `${firstName} is back on the list.`,
     undo: () => ({ method: "PUT", path, body: review ?? {} }),
   };
 }
