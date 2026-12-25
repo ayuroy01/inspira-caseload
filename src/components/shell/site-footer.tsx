@@ -7,7 +7,7 @@ import { Sheet } from "@/components/ui/sheet";
 import { SHELL } from "./width";
 
 export function SiteFooter() {
-  const { run, isBusy, error } = useAction();
+  const { run, isBusy } = useAction();
   const [isAsking, setIsAsking] = useState(false);
 
   async function reset() {
@@ -32,11 +32,7 @@ export function SiteFooter() {
         Reset the demo now
       </button>
       {isAsking && (
-        <Sheet
-          title="Reset the demo?"
-          onClose={() => setIsAsking(false)}
-          error={error}
-        >
+        <Sheet title="Reset the demo?" onClose={() => setIsAsking(false)}>
           <p className="mb-4">
             This clears every change, for everyone looking at the demo. It
             can&apos;t be undone.

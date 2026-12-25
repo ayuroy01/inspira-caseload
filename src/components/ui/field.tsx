@@ -43,6 +43,30 @@ export function Select({ className = "", ...rest }: ComponentProps<"select">) {
   );
 }
 
+/** A whole number, or null while the box is empty. */
+export function NumberInput({
+  value,
+  onChange,
+  ...rest
+}: Omit<ComponentProps<"input">, "value" | "onChange"> & {
+  value: number | null;
+  onChange: (value: number | null) => void;
+}) {
+  return (
+    <input
+      type="number"
+      className={inputLook}
+      value={value ?? ""}
+      onChange={({ target }) =>
+        onChange(target.value ? Number(target.value) : null)
+      }
+      // Browsers change the number when you scroll over a selected box.
+      onWheel={({ currentTarget }) => currentTarget.blur()}
+      {...rest}
+    />
+  );
+}
+
 /** Opens its calendar from anywhere in the box, not only from the icon. */
 export function DateInput({
   className = "",

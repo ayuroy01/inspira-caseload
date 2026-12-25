@@ -8,19 +8,15 @@ import { countOf } from "@/lib/words";
 /** A big text field that counts characters the way AMCAS does. */
 export function TextBox({
   label,
-  hint,
   value,
   limit,
-  maxLength,
   rows,
   onChange,
 }: {
   label: string;
-  hint?: string;
   value: string;
-  /** Going over is shown, not blocked, so a long draft can still be saved. */
+  /** Going over is shown, never cut off, so no pasted words get lost. */
   limit: number | null;
-  maxLength: number;
   rows: number;
   onChange: (value: string) => void;
 }) {
@@ -34,7 +30,6 @@ export function TextBox({
       <Field label={label}>
         <textarea
           rows={rows}
-          maxLength={maxLength}
           aria-describedby={id}
           className={inputLook}
           value={value}
@@ -46,7 +41,6 @@ export function TextBox({
           ? countOf(text.length, "character")
           : `${used} of ${limit.toLocaleString("en-US")} characters`}
         {over > 0 && `. ${countOf(over, "character")} too long`}
-        {hint && `. ${hint}`}
       </p>
     </div>
   );

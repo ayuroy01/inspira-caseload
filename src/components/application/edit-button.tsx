@@ -18,23 +18,25 @@ export function EditButton({
   title: string;
   form: (close: () => void) => ReactNode;
 }) {
-  const { error } = useAction();
+  const { isBusy } = useAction();
   const [isOpen, setIsOpen] = useState(false);
   const close = () => setIsOpen(false);
 
   return (
     <>
-      <Button aria-label={label} onClick={() => setIsOpen(true)}>
+      <Button
+        aria-label={label}
+        // Right after saving, the page still has the old text for a moment.
+        // Not "disabled", because focus has to come back to this button.
+        aria-disabled={isBusy}
+        onClick={() => {
+          if (!isBusy) setIsOpen(true);
+        }}
+      >
         {children}
       </Button>
       {isOpen && (
-        <Sheet
-          title={title}
-          onClose={close}
-          error={error}
-          // A stray click shouldn't throw away a page of writing.
-          staysOnOutsideClick
-        >
+        <Sheet title={title} onClose={close} isWide asksBeforeClosing>
           {form(close)}
         </Sheet>
       )}

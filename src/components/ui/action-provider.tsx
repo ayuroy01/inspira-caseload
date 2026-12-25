@@ -33,6 +33,7 @@ type ActionContext = {
   isBusy: boolean;
   /** What went wrong last time, until the next try. */
   error: string | null;
+  clearError: () => void;
 };
 
 const Context = createContext<ActionContext | null>(null);
@@ -75,8 +76,16 @@ export function ActionProvider({ children }: { children: ReactNode }) {
     return () => clearTimeout(timer);
   }, [message]);
 
+  const clearError = useCallback(
+    () => setMessage((current) => (current?.isError ? null : current)),
+    [],
+  );
+
   const error = message?.isError ? message.text : null;
-  const context = useMemo(() => ({ run, isBusy, error }), [run, isBusy, error]);
+  const context = useMemo(
+    () => ({ run, isBusy, error, clearError }),
+    [run, isBusy, error, clearError],
+  );
 
   return (
     <Context value={context}>
