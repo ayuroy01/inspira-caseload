@@ -24,6 +24,8 @@ it resets itself every night.
   progress. Every one of these can be undone.
 - **A student's page** has their tasks, deadlines, sessions and numbers, and
   asks "which is right?" when two sources disagree.
+- **An application page** for each student keeps essay drafts with your feedback,
+  checks activities against the AMCAS limits, and lists what's left to submit.
 - **Add a task** when a student owes you something new, tick it off, or move its
   date.
 - **All students** shows everyone's stage, next deadline, tasks owed and sessions
@@ -143,6 +145,8 @@ GitHub Actions runs all of these on every push.
 - **The cutoffs are informed guesses.** They need testing with real counselors.
 - **Profiles can't be edited, and deadlines can't be added.** The app covers the
   weekly review, not data entry.
+- **Students can't log in.** The counselor pastes in drafts and activities.
+- **Essays don't affect who comes first.** Their due dates are tasks, and those do.
 - **Booking only saves the session here.** It doesn't message the student.
 - **Two people editing at once:** the last change wins.
 - **The whole caseload is ranked on every visit.** That's quick for one

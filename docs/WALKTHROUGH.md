@@ -70,6 +70,26 @@ counselor picks.
 
 Code: [`src/components/student`](../src/components/student)
 
+### A student's application
+
+![A student's application](application.png)
+
+One page for the writing side, opened from "Essays and activities" on the
+student's page.
+
+| Part             | What it does                                                                   |
+| ---------------- | ------------------------------------------------------------------------------ |
+| Ready to submit? | Checks the essay, activities, letters, transcript, MCAT score and school list  |
+| Essays           | Keeps each draft with your feedback, a character count and where it stands     |
+| Activities       | Names what's missing or too long, using the real AMCAS limits, and what to ask |
+
+If nobody has said whether letters are done, it says "Not known" rather than
+guessing. Once the main application is in, the checklist shows school essays
+instead.
+
+Code: [`src/components/application`](../src/components/application), with the
+checks in [`src/lib/application`](../src/lib/application)
+
 ### Everywhere
 
 - **Phones** get the same features in one column with large buttons.
@@ -189,6 +209,8 @@ erDiagram
   Student ||--o{ Session : "attends"
   Student ||--o{ Review : "gets weekly"
   Student ||--o{ TargetSchool : "aims for"
+  Student ||--o{ Essay : "writes"
+  Student ||--o{ Activity : "lists"
   Deadline |o--o{ Task : "needs"
 ```
 
@@ -201,6 +223,8 @@ erDiagram
 | `Session`      | Past and upcoming sessions, with notes                                 |
 | `Review`       | The counselor's weekly tick, note and snooze. One per student per week |
 | `TargetSchool` | Schools on the student's list, and where each application stands       |
+| `Essay`        | One draft, its limit, the counselor's feedback and where it stands     |
+| `Activity`     | One entry for the AMCAS activities section                             |
 
 Tasks can point to the deadline they feed. That's how the app can say "due in 7
 days, essays not finished" instead of only "due in 7 days".
@@ -209,22 +233,28 @@ Schema: [`prisma/schema.prisma`](../prisma/schema.prisma)
 
 ## 7. The endpoints
 
-| Request                           | What it does                           |
-| --------------------------------- | -------------------------------------- |
-| `GET /api/students`               | The list, with search, filter and sort |
-| `GET /api/students/:id`           | One student                            |
-| `POST /api/students/:id/sessions` | Book a session                         |
-| `PATCH /api/sessions/:id`         | Say whether it happened, add notes     |
-| `DELETE /api/sessions/:id`        | Cancel a booking                       |
-| `POST /api/students/:id/tasks`    | Add a task                             |
-| `PATCH /api/tasks/:id`            | Tick off a task or move its date       |
-| `DELETE /api/tasks/:id`           | Take back an open task                 |
-| `PATCH /api/deadlines/:id`        | Mark a deadline done                   |
-| `PATCH /api/facts/:id`            | Confirm which value is right           |
-| `PUT /api/students/:id/review`    | Mark reviewed, add a note or snooze    |
-| `DELETE /api/students/:id/review` | Put the student back on the list       |
-| `POST /api/demo/reset`            | Restore the sample data                |
-| `GET /api/health`                 | Is the app running?                    |
+| Request                             | What it does                           |
+| ----------------------------------- | -------------------------------------- |
+| `GET /api/students`                 | The list, with search, filter and sort |
+| `GET /api/students/:id`             | One student                            |
+| `POST /api/students/:id/sessions`   | Book a session                         |
+| `PATCH /api/sessions/:id`           | Say whether it happened, add notes     |
+| `DELETE /api/sessions/:id`          | Cancel a booking                       |
+| `POST /api/students/:id/tasks`      | Add a task                             |
+| `PATCH /api/tasks/:id`              | Tick off a task or move its date       |
+| `DELETE /api/tasks/:id`             | Take back an open task                 |
+| `PATCH /api/deadlines/:id`          | Mark a deadline done                   |
+| `PATCH /api/facts/:id`              | Confirm which value is right           |
+| `PUT /api/students/:id/review`      | Mark reviewed, add a note or snooze    |
+| `DELETE /api/students/:id/review`   | Put the student back on the list       |
+| `POST /api/students/:id/essays`     | Add an essay                           |
+| `PUT /api/essays/:id`               | Save a draft, feedback or status       |
+| `DELETE /api/essays/:id`            | Remove an essay                        |
+| `POST /api/students/:id/activities` | Add an activity                        |
+| `PUT /api/activities/:id`           | Save an activity                       |
+| `DELETE /api/activities/:id`        | Remove an activity                     |
+| `POST /api/demo/reset`              | Restore the sample data                |
+| `GET /api/health`                   | Is the app running?                    |
 
 They all answer the same way: `{ data }` when it works, or
 `{ error: { code, message } }` when it doesn't.
@@ -269,9 +299,9 @@ Code: [`src/app/api`](../src/app/api), with the shared wrapper in
 
 | Kind     | Tests | What they cover                                                         |
 | -------- | ----- | ----------------------------------------------------------------------- |
-| Unit     | 150   | Each rule at its exact cutoff, reading messy text, dates and time zones |
-| Database | 31    | Saving, undoing, and refusing what shouldn't be saved                   |
-| Browser  | 74    | The real app on a desktop and a phone, including accessibility          |
+| Unit     | 160   | Each rule at its exact cutoff, reading messy text, dates and time zones |
+| Database | 37    | Saving, undoing, and refusing what shouldn't be saved                   |
+| Browser  | 92    | The real app on a desktop and a phone, including accessibility          |
 
 Cutoffs are tested on both sides. If a rule changes at 7 days, there's a test for
 day 7 and one for day 8.
