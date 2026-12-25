@@ -16,6 +16,8 @@ import { invalid, oneAtATime } from "./one-at-a-time";
 import { snapshotInclude, toSnapshot } from "./snapshot";
 
 const MAX_UPCOMING_SESSIONS = 20;
+/** Past ones count too, or a list could grow without end. */
+const MAX_SESSIONS = 200;
 
 export async function bookSession(
   db: PrismaClient,
@@ -32,7 +34,8 @@ export async function bookSession(
     const upcoming = await tx.session.count({
       where: { studentId, status: "SCHEDULED", startsAt: { gt: now } },
     });
-    if (upcoming >= MAX_UPCOMING_SESSIONS) {
+    const all = await tx.session.count({ where: { studentId } });
+    if (upcoming >= MAX_UPCOMING_SESSIONS || all >= MAX_SESSIONS) {
       throw invalid("This student already has plenty of sessions booked.");
     }
     return tx.session.create({

@@ -60,6 +60,19 @@ describe("booking", () => {
     await expect(book("nobody", "2026-12-23")).rejects.toThrow("no longer");
   });
 
+  it("stops at 200, past ones included", async () => {
+    await db.session.createMany({
+      data: Array.from({ length: 200 }, () => ({
+        studentId: "amara-okafor",
+        kind: "CHECK_IN" as const,
+        startsAt: new Date("2026-12-01T15:00:00Z"),
+      })),
+    });
+    await expect(
+      bookSession(db, "amara-okafor", practice, NOW),
+    ).rejects.toThrow("plenty of sessions");
+  });
+
   it("never deletes a session that already happened", async () => {
     await expect(
       cancelBooking(db, "priya-raman-session-1", NOW),
