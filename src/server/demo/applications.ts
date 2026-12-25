@@ -1,27 +1,29 @@
+import {
+  GRACE_ESSAY,
+  HANNAH_ESSAY,
+  LEILA_ESSAY,
+  OLIVIA_ESSAY,
+  RUTH_ESSAY,
+} from "./essays";
 import type { DemoApplication } from "./types";
 
 /**
- * Essays and activities for the students who are writing, by student id.
- * They match each student's tasks and session notes in students.ts.
- * Everything here is made up.
+ * Essays and activities by student id, matching each student's tasks, hours
+ * and session notes in students.ts. Everything here is made up.
  */
 export const DEMO_APPLICATIONS: Record<string, DemoApplication> = {
-  // Second draft is in and only needs a last read.
+  // The third draft just came in and needs a last read.
   "olivia-ferreira": {
     personalEssay: {
       status: "TO_REVIEW",
-      draft: `On my third Saturday in the memory clinic, a retired bus driver asked me the same question eleven times. I counted, because counting is what I do when I'm nervous. By the eleventh I had stopped trying to correct him and started asking about his route.
-
-He knew every stop. He knew which corner flooded and who got on without the fare. His wife, who had been staring at the floor, looked up and laughed for the first time that morning.
-
-In the lab I study how memories are stored. I can tell you which cells are lost first. What I could not have told you, before that Saturday, is how much of a person is still there when the easy answers are gone, or how much it matters that someone in a white coat bothers to look.
-
-I want to be the doctor who knows both halves of that: what is happening in the brain, and how to find the bus route.`,
+      receivedDay: -2,
+      draft: OLIVIA_ESSAY,
       feedback:
-        "Excellent. The bus route is the heart of it. Trim the opening so we get to him sooner.",
+        "On your second draft: excellent, the bus route is the heart of it. Trim the opening so we get to him sooner.",
     },
     activities: [
       {
+        kind: "VOLUNTEERING",
         title: "Memory clinic volunteer",
         hours: 275,
         description:
@@ -30,6 +32,7 @@ I want to be the doctor who knows both halves of that: what is happening in the 
           "I learned to stop correcting people and start listening. It changed how I talk to my own grandfather, and it's why I want to work in neurology.",
       },
       {
+        kind: "RESEARCH",
         title: "Research assistant, memory lab",
         hours: 800,
         description:
@@ -38,12 +41,48 @@ I want to be the doctor who knows both halves of that: what is happening in the 
           "It taught me that being careful is a way of caring. Nobody would have noticed the mistake, and the patients are the ones who would have paid for it.",
       },
       {
+        kind: "LEADERSHIP",
         title: "Peer tutor, organic chemistry",
         hours: 160,
         description:
           "Led two group sessions a week for students retaking the course. Built practice sheets from the mistakes they made most.",
+        feedback: "Say how many students, and how they did.",
       },
-      { title: "Hospital medical assistant", hours: 600 },
+      { kind: "CLINICAL", title: "Hospital medical assistant", hours: 600 },
+    ],
+  },
+
+  // Applying again. Her new draft has waited more than a week.
+  "ruth-abramson": {
+    personalEssay: {
+      status: "TO_REVIEW",
+      receivedDay: -9,
+      draft: RUTH_ESSAY,
+    },
+    activities: [
+      {
+        kind: "CLINICAL",
+        title: "Hospice aide",
+        hours: 1150,
+        description:
+          "Bathed, fed and turned patients on a 14-bed unit, and sat with families overnight. Trained five new aides. Started a notebook at the nurses' desk for what each patient likes to be called, eat and listen to.",
+        meaning:
+          "I took this job to pass a year between applications and it's the reason I'm applying again. I learned to wait for the second answer, because the first one is usually \"fine\".",
+      },
+      {
+        kind: "VOLUNTEERING",
+        title: "Meals and visits for older neighbors",
+        hours: 620,
+        description:
+          "Delivered meals to 12 homes every week and stayed to talk. Called families when something seemed wrong, like an unopened fridge or a new bruise.",
+      },
+      {
+        kind: "RESEARCH",
+        title: "Oral history of a mill town",
+        hours: 200,
+        description:
+          "Recorded and transcribed interviews with 18 women who worked at the mill before it closed. The recordings are now in the town library.",
+      },
     ],
   },
 
@@ -58,23 +97,20 @@ I want to be the doctor who knows both halves of that: what is happening in the 
     },
     activities: [
       {
+        kind: "VOLUNTEERING",
         title: "Free skin check days",
         hours: 150,
         description:
-          "Helped run four free skin checks at a community center. Booked follow-up visits and called people who missed them.",
+          "Helped run a free skin check every month for two years at a community center. Booked follow-up visits and called people who missed them.",
       },
-      { title: "Research, immunology lab", hours: 600 },
+      { kind: "RESEARCH", title: "Research, immunology lab", hours: 600 },
     ],
   },
 
   // First draft was strong. The second is late.
   "leila-haddad": {
     personalEssay: {
-      draft: `We open the bakery at four. By the time my classmates are awake I have already told three people that yes, the bread is fresh, and one man that no, he should not be eating it, because I know what his last blood test said. He told me himself.
-
-He buys the bread anyway. He also comes back to tell me his numbers.
-
-I used to think the choice was between food and medicine. Every morning he reminds me it was never two things.`,
+      draft: LEILA_ESSAY,
       feedback:
         "Strong first draft. Next: one moment from the hospital, so they see you with patients too.",
     },
@@ -84,17 +120,12 @@ I used to think the choice was between food and medicine. Every morning he remin
   "grace-oyelaran": {
     personalEssay: {
       status: "FINAL",
-      draft: `My cousin planned her life around the drive. Two hours each way to the only doctor nearby who treats adults with sickle cell disease, and she had to be well enough to make it.
-
-I started going with her to keep her company. I kept going because of the waiting room, where everyone knew everyone, and everyone had a story about an emergency room that did not believe them.
-
-So I started writing the stories down. With permission, we read six of them to the nurses at our county hospital. The next month they asked us back, and this time they had questions.
-
-I want to be a doctor two hours closer.`,
+      draft: GRACE_ESSAY,
       feedback: "Don't touch it. This is ready.",
     },
     activities: [
       {
+        kind: "VOLUNTEERING",
         title: "Sickle cell awareness chapter lead",
         hours: 700,
         description:
@@ -102,30 +133,29 @@ I want to be a doctor two hours closer.`,
         meaning: "",
       },
       {
+        kind: "CLINICAL",
         title: "Emergency department scribe",
         description:
           "Wrote notes for doctors during night shifts and learned how decisions get made when there isn't much time.",
       },
       {
+        kind: "RESEARCH",
         title: "Blood bank lab assistant",
         hours: 340,
         description:
-          "Labeled and sorted samples and ran routine checks on equipment.",
+          "Labeled and tested samples for a study on how long donated blood keeps, and ran routine checks on equipment.",
       },
     ],
   },
 
   // School essays, with the late one half done.
   "hannah-lindqvist": {
-    personalEssay: {
-      status: "FINAL",
-      draft:
-        "I grew up in a town where the vet was closer than the doctor, and people used both. That's a joke at home. It stopped being one the winter my dad waited three days with chest pain because of the snow and the drive.",
-    },
+    personalEssay: { status: "FINAL", draft: HANNAH_ESSAY },
     schoolEssays: [
       {
         title: "Rosalind Franklin: why this school",
         maxLength: 1000,
+        deadline: "Rosalind Franklin secondary application",
         draft:
           "I want to train beside the nurses, pharmacists and physical therapists I'll be working with for the rest of my life. In my town they were often the same person.",
         feedback: "Good start. Add one thing only this school offers.",
@@ -133,11 +163,17 @@ I want to be a doctor two hours closer.`,
       {
         title: "Rosalind Franklin: a time you failed",
         maxLength: 200,
+        deadline: "Rosalind Franklin secondary application",
         status: "TO_REVIEW",
+        receivedDay: -1,
         draft:
           "I failed my first chemistry exam because I was too proud to ask for help. I went to every office hour after that, and by spring I was the one running the study group. I still have the first exam. It's pinned above my desk.",
       },
-      { title: "Creighton: serving others", maxLength: 1500 },
+      {
+        title: "Creighton: serving others",
+        maxLength: 1500,
+        deadline: "Creighton secondary application",
+      },
     ],
   },
 };

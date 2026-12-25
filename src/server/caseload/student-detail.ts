@@ -20,6 +20,8 @@ import { snapshotInclude, toSnapshot } from "./snapshot";
 const detailInclude = {
   ...applicationInclude,
   ...snapshotInclude,
+  // The priority rules need less of an essay than this page does.
+  essays: applicationInclude.essays,
   targetSchools: { orderBy: { name: "asc" } },
 } satisfies Prisma.StudentInclude;
 
@@ -89,7 +91,7 @@ export async function getStudentDetail(
       };
     }),
     sessions: splitSessions(row, now),
-    application: toApplication(row, snapshot.facts.MCAT_SCORE),
+    application: toApplication(row, snapshot.facts, today),
     schools: Object.keys(SCHOOL_STATUS_LABELS).flatMap((key) => {
       const status = SchoolStatus[key as SchoolStatus];
       const names = row.targetSchools

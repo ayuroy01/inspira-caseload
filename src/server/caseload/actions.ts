@@ -82,7 +82,7 @@ export async function updateSession(
 export async function addTask(
   db: PrismaClient,
   studentId: string,
-  { kind = "OTHER", title, dueOn }: AddTask,
+  { title, dueOn }: AddTask,
   today: IsoDate,
 ) {
   if (dueOn && dueOn < today) throw invalid("Choose today or a later day.");
@@ -97,7 +97,7 @@ export async function addTask(
   return db.task.create({
     data: {
       studentId,
-      kind,
+      kind: "OTHER",
       title,
       dueOn: dueOn && fromIsoDate(dueOn),
     },

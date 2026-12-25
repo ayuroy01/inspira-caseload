@@ -543,6 +543,7 @@ export function demoStudents(calendar: DemoCalendar): DemoStudent[] {
       targetDegrees: ["MD", "DO"],
       specialties: ["Undecided"],
       targetRegions: ["Midwest"],
+      employment: "Nursing assistant, rehabilitation hospital",
       helpWanted: "Keeping up. I have five of these essays and one of me.",
       facts: [
         gpa("3.64", "OFFICIAL_RECORD", -140),
@@ -932,6 +933,7 @@ export function demoStudents(calendar: DemoCalendar): DemoStudent[] {
       targetDegrees: ["MD", "DO"],
       specialties: ["Geriatrics"],
       targetRegions: ["Northeast"],
+      employment: "Hospice aide",
       goals: "Understand what went wrong last time and not repeat it.",
       facts: [
         gpa("3.49", "OFFICIAL_RECORD", -160),
@@ -971,6 +973,7 @@ export function demoStudents(calendar: DemoCalendar): DemoStudent[] {
       specialties: ["Neurology"],
       targetRegions: ["New England"],
       leadership: "Peer tutor, organic chemistry",
+      stepsDone: ["LETTERS"],
       values: "Curiosity, patience",
       facts: [
         gpa("3.9", "OFFICIAL_RECORD", -50),

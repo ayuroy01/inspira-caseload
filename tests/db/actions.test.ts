@@ -99,15 +99,15 @@ describe("tasks", () => {
   });
 
   it("can be finished, reopened and moved", async () => {
-    const late = (await find("ruth-abramson")).openTasks[0];
+    const late = (await find("grace-oyelaran")).openTasks[0];
     if (!late) throw new Error("No task");
 
     await updateTask(db, late.id, { isDone: true }, NOW);
-    expect((await find("ruth-abramson")).group).toBe("on-track");
+    expect((await find("grace-oyelaran")).group).toBe("on-track");
     await updateTask(db, late.id, { isDone: false }, NOW);
-    expect((await find("ruth-abramson")).group).toBe("soon");
+    expect((await find("grace-oyelaran")).group).toBe("soon");
     await updateTask(db, late.id, { dueOn: "2027-01-08" }, NOW);
-    expect((await find("ruth-abramson")).group).toBe("on-track");
+    expect((await find("grace-oyelaran")).group).toBe("on-track");
   });
 });
 

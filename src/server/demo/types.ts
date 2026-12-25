@@ -1,5 +1,7 @@
 import type {
+  ActivityKind,
   ApplicantType,
+  ApplicationStep,
   DeadlineKind,
   EssayStatus,
   FactField,
@@ -35,6 +37,8 @@ export type DemoStudent = {
   goals?: string;
   values?: string;
   helpWanted?: string;
+  /** What the counselor has marked as finished. */
+  stepsDone?: ApplicationStep[];
   facts?: DemoFact[];
   deadlines?: DemoDeadline[];
   tasks?: DemoTask[];
@@ -79,7 +83,7 @@ export type DemoSession = {
 export type DemoApplication = {
   /** The one every school sees. */
   personalEssay?: DemoEssay;
-  schoolEssays?: (DemoEssay & { title: string; maxLength: number | null })[];
+  schoolEssays?: DemoSchoolEssay[];
   activities?: DemoActivity[];
 };
 
@@ -87,12 +91,23 @@ export type DemoEssay = {
   status?: EssayStatus;
   draft?: string;
   feedback?: string;
+  /** The day a draft arrived that the counselor still has to read. */
+  receivedDay?: number;
+};
+
+export type DemoSchoolEssay = DemoEssay & {
+  title: string;
+  maxLength: number | null;
+  /** Which of the student's deadlines it's for, by its title. */
+  deadline?: string;
 };
 
 export type DemoActivity = {
+  kind: ActivityKind;
   title: string;
   hours?: number;
   description?: string;
   /** Filled in means it's one of the most meaningful. */
   meaning?: string;
+  feedback?: string;
 };

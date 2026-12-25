@@ -3,32 +3,41 @@
 import { useState } from "react";
 import { useAction } from "@/components/ui/action-provider";
 import { Button } from "@/components/ui/button";
-import { Field, inputLook } from "@/components/ui/field";
+import { Field, inputLook, NumberInput, Select } from "@/components/ui/field";
+import type { ActivityKind } from "@/generated/prisma/enums";
 import { AMCAS } from "@/lib/application/amcas";
-import { MAX_ACTIVITY_LENGTH, MAX_TASK_LENGTH } from "@/lib/config";
+import { ACTIVITY_QUESTIONS } from "@/lib/application/questions";
+import { MAX_FEEDBACK_LENGTH, MAX_TASK_LENGTH } from "@/lib/config";
+import { ACTIVITY_LABELS } from "@/lib/labels";
 import type { SaveActivity } from "@/lib/requests";
 import { TextBox } from "./text-box";
 
 const activityBody = ({
+  kind,
   title,
   hours,
   description,
   isMostMeaningful,
   meaning,
+  feedback,
 }: SaveActivity): SaveActivity => ({
+  kind,
   title,
   hours,
   description,
   isMostMeaningful,
   meaning,
+  feedback,
 });
 
 export const EMPTY_ACTIVITY: SaveActivity = {
+  kind: "OTHER",
   title: "",
   hours: null,
   description: "",
   isMostMeaningful: false,
   meaning: "",
+  feedback: "",
 };
 
 /** Adds an activity, or changes the one it's given. */
@@ -90,26 +99,40 @@ export function ActivityForm({
           onChange={({ target }) => setForm({ ...form, title: target.value })}
         />
       </Field>
-      <Field label="Total hours">
-        <input
-          type="number"
-          min={0}
-          className={inputLook}
-          value={form.hours ?? ""}
+      <Field label="What kind?">
+        <Select
+          name="kind"
+          value={form.kind}
           onChange={({ target }) =>
-            setForm({
-              ...form,
-              hours: target.value ? Number(target.value) : null,
-            })
+            setForm({ ...form, kind: target.value as ActivityKind })
           }
+        >
+          {Object.entries(ACTIVITY_LABELS).map(([kind, label]) => (
+            <option key={kind} value={kind}>
+              {label}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <Field label="Total hours">
+        <NumberInput
+          min={0}
+          value={form.hours}
+          onChange={(hours) => setForm({ ...form, hours })}
         />
       </Field>
+      <div className="rounded-lg bg-page p-4">
+        <h3 className="font-medium">Worth asking the student</h3>
+        <ul className="mt-1 list-disc pl-5">
+          {ACTIVITY_QUESTIONS[form.kind].map((question) => (
+            <li key={question}>{question}</li>
+          ))}
+        </ul>
+      </div>
       <TextBox
         label="Description"
-        hint="Ask: what did you do, and who did it help?"
-        rows={5}
+        rows={6}
         limit={AMCAS.activityDescription}
-        maxLength={MAX_ACTIVITY_LENGTH}
         value={form.description}
         onChange={(description) => setForm({ ...form, description })}
       />
@@ -127,14 +150,19 @@ export function ActivityForm({
       {form.isMostMeaningful && (
         <TextBox
           label="Why it mattered"
-          hint="Ask: how did it change you?"
-          rows={5}
+          rows={6}
           limit={AMCAS.mostMeaningfulReason}
-          maxLength={MAX_ACTIVITY_LENGTH}
           value={form.meaning}
           onChange={(meaning) => setForm({ ...form, meaning })}
         />
       )}
+      <TextBox
+        label="Your feedback"
+        rows={3}
+        limit={MAX_FEEDBACK_LENGTH}
+        value={form.feedback}
+        onChange={(feedback) => setForm({ ...form, feedback })}
+      />
       <Button type="submit" look="primary" className="w-full" disabled={isBusy}>
         Save
       </Button>

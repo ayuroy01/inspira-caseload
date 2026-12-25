@@ -1,48 +1,48 @@
 "use client";
 
 import { AMCAS } from "@/lib/application/amcas";
-import { countOf } from "@/lib/words";
-import type { ActivityRecord } from "@/server/caseload/application";
+import { hoursOf } from "@/lib/application/checks";
+import { ACTIVITY_LABELS } from "@/lib/labels";
+import type {
+  ActivityRecord,
+  Application,
+} from "@/server/caseload/application";
 import { ActivityForm, EMPTY_ACTIVITY } from "./activity-form";
 import { EditButton } from "./edit-button";
+import { Feedback, Writing } from "./writing";
 
 export function Activities({
   studentId,
-  activities,
+  application: { activities, hoursToCheck },
 }: {
   studentId: string;
-  activities: ActivityRecord[];
+  application: Application;
 }) {
   return (
     <>
       <p className="text-soft">
-        {activities.length} of up to {AMCAS.activities}. Dates and contacts go
-        straight into AMCAS.
+        {activities.length} of up to {AMCAS.activities}. Add dates and contacts
+        in AMCAS itself.
       </p>
+      {hoursToCheck.length > 0 && (
+        <div className="mt-4 rounded-lg bg-soon-tint p-4">
+          <h3 className="font-medium text-soon">
+            Hours that don&apos;t match the profile
+          </h3>
+          <ul className="mt-1">
+            {hoursToCheck.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </div>
+      )}
       <ul className="mt-4 divide-y divide-line">
         {activities.map((activity) => (
           <li key={activity.id} className="py-4 first:pt-0 last:pb-0">
-            <p className="font-medium">{activity.title}</p>
-            <p className="text-soft">
-              {[
-                activity.hours !== null && countOf(activity.hours, "hour"),
-                activity.isMostMeaningful && "Most meaningful",
-              ]
-                .filter(Boolean)
-                .join(". ")}
-            </p>
-            {activity.problems.length > 0 ? (
-              <ul className="text-soon">
-                {activity.problems.map((problem) => (
-                  <li key={problem}>{problem}</li>
-                ))}
-              </ul>
-            ) : (
-              <p className="text-ok">Nothing missing.</p>
-            )}
+            <ActivitySummary activity={activity} />
             <div className="mt-2">
               <EditButton
-                label={`Open: ${activity.title}`}
+                label={`Edit or give feedback: ${activity.title}`}
                 title={activity.title}
                 form={(close) => (
                   <ActivityForm
@@ -53,7 +53,7 @@ export function Activities({
                   />
                 )}
               >
-                Open
+                Edit or give feedback
               </EditButton>
             </div>
           </li>
@@ -74,6 +74,44 @@ export function Activities({
             Add an activity
           </EditButton>
         </div>
+      )}
+    </>
+  );
+}
+
+function ActivitySummary({ activity }: { activity: ActivityRecord }) {
+  const { kind, hours, isMostMeaningful, description, meaning } = activity;
+  return (
+    <>
+      <h3 className="font-medium">{activity.title}</h3>
+      <p className="text-soft">
+        {[
+          ACTIVITY_LABELS[kind],
+          hours !== null && hoursOf(hours),
+          isMostMeaningful && "Most meaningful",
+        ]
+          .filter(Boolean)
+          .join(". ")}
+      </p>
+      {activity.problems.length > 0 ? (
+        <ul className="text-soon">
+          {activity.problems.map((problem) => (
+            <li key={problem}>{problem}</li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-ok">Nothing missing.</p>
+      )}
+      <Feedback text={activity.feedback} />
+      {description && (
+        <Writing summary="Read it">
+          <p className="whitespace-pre-line">{description}</p>
+          {isMostMeaningful && meaning && (
+            <p className="whitespace-pre-line">
+              <span className="font-medium">Why it mattered:</span> {meaning}
+            </p>
+          )}
+        </Writing>
       )}
     </>
   );

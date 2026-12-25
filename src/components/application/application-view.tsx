@@ -14,7 +14,7 @@ export function ApplicationView({
   today: string;
 }) {
   const { application } = student;
-  const { checks, essays, activities } = application;
+  const { needed, canFollow, activities, isSubmitted } = application;
   return (
     <div className="break-words">
       <Link
@@ -32,26 +32,32 @@ export function ApplicationView({
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-2 xl:grid-cols-[22rem_minmax(0,1fr)_minmax(0,1fr)]">
         <Section
           id="ready"
-          title={application.isSubmitted ? "School essays" : "Ready to submit?"}
+          title={isSubmitted ? "School essays" : "Ready to submit?"}
         >
           <p className="mb-4">{readySummary(application)}</p>
-          <Checklist
-            checks={checks}
-            student={{ id: student.id, firstName: student.firstName }}
-            today={today}
-          />
+          <Checklist checks={needed} studentId={student.id} />
+          {canFollow.length > 0 && (
+            <>
+              <h3 className="mt-6 font-semibold">These can come later</h3>
+              <p className="mb-4 text-soft">
+                AMCAS lets you submit first. It starts checking the application
+                once all the transcripts are in.
+              </p>
+              <Checklist checks={canFollow} studentId={student.id} />
+            </>
+          )}
         </Section>
         <Section id="essays" title="Essays">
           <Essays
             studentId={student.id}
-            essays={essays}
-            isSubmitted={application.isSubmitted}
+            application={application}
+            today={today}
           />
         </Section>
         {/* Too late to add any once the application is in. */}
-        {(!application.isSubmitted || activities.length > 0) && (
+        {(!isSubmitted || activities.length > 0) && (
           <Section id="activities" title="Activities">
-            <Activities studentId={student.id} activities={activities} />
+            <Activities studentId={student.id} application={application} />
           </Section>
         )}
       </div>

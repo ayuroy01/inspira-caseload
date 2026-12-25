@@ -22,6 +22,14 @@ export function buildDemoCaseload(today: IsoDate) {
   const optionalDay = (offset?: number) =>
     offset === undefined ? null : day(offset);
 
+  const deadlineIdOf = (studentId: string, title: string) => {
+    const found = rows.deadlines.find(
+      (row) => row.studentId === studentId && row.title === title,
+    );
+    if (!found) throw new Error(`${studentId} has no deadline "${title}"`);
+    return found.id;
+  };
+
   for (const demo of demoStudents(demoCalendar(today))) {
     const { facts, deadlines, tasks, sessions, schools, ...profile } = demo;
     // Readable and the same after every reset, so links keep working.
@@ -91,23 +99,28 @@ export function buildDemoCaseload(today: IsoDate) {
 
     const application = DEMO_APPLICATIONS[studentId];
     if (application?.personalEssay) {
+      const { receivedDay, ...essay } = application.personalEssay;
       rows.essays.push({
         id: `${studentId}-personal-essay`,
         studentId,
         kind: "PERSONAL",
         title: "Personal essay",
         maxLength: AMCAS.personalEssay,
-        ...application.personalEssay,
+        receivedOn: optionalDay(receivedDay),
+        ...essay,
       });
     }
-    application?.schoolEssays?.forEach((essay, index) =>
+    application?.schoolEssays?.forEach((entry, index) => {
+      const { receivedDay, deadline, ...essay } = entry;
       rows.essays.push({
         id: `${studentId}-essay-${index + 1}`,
         studentId,
         kind: "SCHOOL",
+        deadlineId: deadline && deadlineIdOf(studentId, deadline),
+        receivedOn: optionalDay(receivedDay),
         ...essay,
-      }),
-    );
+      });
+    });
     application?.activities?.forEach((activity, index) =>
       rows.activities.push({
         id: `${studentId}-activity-${index + 1}`,

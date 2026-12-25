@@ -3,7 +3,13 @@
 import { useState } from "react";
 import { useAction } from "@/components/ui/action-provider";
 import { Button } from "@/components/ui/button";
-import { Field, inputLook, Select } from "@/components/ui/field";
+import {
+  DateInput,
+  Field,
+  inputLook,
+  NumberInput,
+  Select,
+} from "@/components/ui/field";
 import type { EssayStatus } from "@/generated/prisma/enums";
 import {
   MAX_DRAFT_LENGTH,
@@ -12,7 +18,7 @@ import {
 } from "@/lib/config";
 import { ESSAY_STATUS_LABELS } from "@/lib/labels";
 import type { SaveEssay } from "@/lib/requests";
-import type { EssayRecord } from "@/server/caseload/application";
+import type { Application, EssayRecord } from "@/server/caseload/application";
 import { TextBox } from "./text-box";
 
 const essayBody = ({
@@ -22,6 +28,8 @@ const essayBody = ({
   status,
   draft,
   feedback,
+  receivedOn,
+  deadlineId,
 }: SaveEssay): SaveEssay => ({
   kind,
   title,
@@ -29,16 +37,22 @@ const essayBody = ({
   status,
   draft,
   feedback,
+  receivedOn,
+  deadlineId,
 });
 
 /** Adds an essay, or changes the one it's given. */
 export function EssayForm({
   studentId,
+  deadlines,
+  today,
   start,
   id,
   onDone,
 }: {
   studentId: string;
+  deadlines: Application["deadlines"];
+  today: string;
   start: SaveEssay;
   /** Missing when it hasn't been saved yet. */
   id?: string;
@@ -47,6 +61,11 @@ export function EssayForm({
   const { run, isBusy } = useAction();
   const [form, setForm] = useState(start);
   const isSchool = form.kind === "SCHOOL";
+  const statusChange = (status: EssayStatus) => ({
+    status,
+    // Counts from today unless the counselor knows better.
+    receivedOn: status === "TO_REVIEW" ? (form.receivedOn ?? today) : null,
+  });
 
   async function save() {
     const path = `/api/essays/${id}`;
@@ -96,27 +115,37 @@ export function EssayForm({
             />
           </Field>
           <Field label="Character limit (optional)">
-            <input
-              type="number"
+            <NumberInput
               min={1}
               max={MAX_DRAFT_LENGTH}
-              className={inputLook}
-              value={form.maxLength ?? ""}
-              onChange={({ target }) =>
-                setForm({
-                  ...form,
-                  maxLength: target.value ? Number(target.value) : null,
-                })
-              }
+              value={form.maxLength}
+              onChange={(maxLength) => setForm({ ...form, maxLength })}
             />
           </Field>
         </>
       )}
+      {deadlines.length > 0 && (
+        <Field label="Which deadline is it for?">
+          <Select
+            name="deadline"
+            value={form.deadlineId ?? ""}
+            onChange={({ target }) =>
+              setForm({ ...form, deadlineId: target.value || null })
+            }
+          >
+            <option value="">None, or not known yet</option>
+            {deadlines.map(({ id: deadlineId, label }) => (
+              <option key={deadlineId} value={deadlineId}>
+                {label}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      )}
       <TextBox
         label="Draft"
-        rows={10}
+        rows={12}
         limit={form.maxLength}
-        maxLength={MAX_DRAFT_LENGTH}
         value={form.draft}
         onChange={(draft) => setForm({ ...form, draft })}
       />
@@ -124,16 +153,22 @@ export function EssayForm({
         label="Your feedback"
         rows={3}
         limit={MAX_FEEDBACK_LENGTH}
-        maxLength={MAX_FEEDBACK_LENGTH}
         value={form.feedback}
-        onChange={(feedback) => setForm({ ...form, feedback })}
+        onChange={(feedback) =>
+          setForm({
+            ...form,
+            feedback,
+            // Feedback on a waiting draft hands it back to the student.
+            ...(form.status === "TO_REVIEW" && statusChange("DRAFTING")),
+          })
+        }
       />
       <Field label="Where is it now?">
         <Select
           name="status"
           value={form.status}
           onChange={({ target }) =>
-            setForm({ ...form, status: target.value as EssayStatus })
+            setForm({ ...form, ...statusChange(target.value as EssayStatus) })
           }
         >
           {Object.entries(ESSAY_STATUS_LABELS).map(([status, label]) => (
@@ -143,6 +178,19 @@ export function EssayForm({
           ))}
         </Select>
       </Field>
+      {form.status === "TO_REVIEW" && (
+        <Field label="When did it arrive?">
+          <DateInput
+            required
+            max={today}
+            className={inputLook}
+            value={form.receivedOn ?? ""}
+            onChange={({ target }) =>
+              setForm({ ...form, receivedOn: target.value || null })
+            }
+          />
+        </Field>
+      )}
       <p className="text-soft">
         This saves here. It doesn&apos;t message the student.
       </p>
@@ -185,4 +233,6 @@ export const newEssay = (
   status: "DRAFTING",
   draft: "",
   feedback: "",
+  receivedOn: null,
+  deadlineId: null,
 });

@@ -3,14 +3,17 @@ import {
   activityProblems,
   applicationChecks,
   essayStatusLabel,
+  hoursToCheck,
   type ActivityEntry,
   type ApplicationFacts,
   type EssayDraft,
 } from "@/lib/application/checks";
 import { buildDemoCaseload } from "@/server/demo/caseload";
 import { DEMO_APPLICATIONS } from "@/server/demo/applications";
+import { student } from "../helpers/student";
 
 const activity = (changes: Partial<ActivityEntry> = {}): ActivityEntry => ({
+  kind: "CLINICAL",
   title: "Clinic volunteer",
   hours: 120,
   description: "Checked patients in.",
@@ -23,6 +26,7 @@ const essay = (changes: Partial<EssayDraft> = {}): EssayDraft => ({
   status: "FINAL",
   draft: "Because.",
   maxLength: 100,
+  deadlineId: null,
   ...changes,
 });
 const facts = (changes: Partial<ApplicationFacts> = {}): ApplicationFacts => ({
@@ -31,12 +35,26 @@ const facts = (changes: Partial<ApplicationFacts> = {}): ApplicationFacts => ({
   schoolEssays: [],
   activities: [],
   tasks: [],
+  stepsDone: [],
   mcatScore: { state: "missing" },
   schoolCount: 0,
   ...changes,
 });
+const allChecks = (changes: Partial<ApplicationFacts> = {}) => {
+  const { needed, canFollow } = applicationChecks(facts(changes));
+  return [...needed, ...canFollow];
+};
 const check = (label: string, changes: Partial<ApplicationFacts>) =>
-  applicationChecks(facts(changes)).find((item) => item.label === label);
+  allChecks(changes).find((item) => item.label === label);
+const task = (
+  changes: Partial<ApplicationFacts["tasks"][number]>,
+): ApplicationFacts["tasks"][number] => ({
+  kind: "LETTERS",
+  title: "Ask two professors",
+  isDone: false,
+  deadlineId: null,
+  ...changes,
+});
 
 describe("activities", () => {
   it("finds nothing wrong with a complete one", () => {
@@ -73,9 +91,9 @@ describe("activities", () => {
 
 describe("essays", () => {
   it("says where each one is", () => {
-    expect(essayStatusLabel(null)).toBe("Not started");
+    expect(essayStatusLabel(null)).toBe("No draft here yet");
     expect(essayStatusLabel(essay({ status: "DRAFTING", draft: "" }))).toBe(
-      "Not started",
+      "No draft here yet",
     );
     expect(essayStatusLabel(essay({ status: "TO_REVIEW" }))).toBe(
       "Waiting for you to read",
@@ -84,20 +102,58 @@ describe("essays", () => {
       essayStatusLabel(
         essay({ status: "DRAFTING", draft: "abc", maxLength: 1 }),
       ),
-    ).toBe("Still being written, 2 characters over");
+    ).toBe("With the student, 2 characters over");
+  });
+});
+
+describe("hours", () => {
+  const { facts: clinical } = student({ facts: [["CLINICAL_HOURS", "1000"]] });
+
+  it("adds up a kind and allows a small difference", () => {
+    const listed = (...hours: (number | null)[]) =>
+      hoursToCheck(
+        hours.map((count) => activity({ hours: count })),
+        clinical,
+      );
+    expect(listed(500, 400)).toEqual([]);
+    expect(listed(500, 399)).toEqual([
+      "Clinical: 899 hours here, 1,000 hours on file.",
+    ]);
+    // The activity itself already says its hours are missing.
+    expect(listed(500, null)).toEqual([]);
+  });
+
+  it("notices hours that no activity explains", () => {
+    const research = [activity({ kind: "RESEARCH" })];
+    expect(hoursToCheck(research, clinical)).toEqual([
+      "Clinical: 1,000 hours on file, none listed here.",
+    ]);
+    expect(hoursToCheck([], clinical)).toEqual([]);
+  });
+
+  it("says nothing when the profile has no clear number", () => {
+    const { facts: unclear } = student({
+      facts: [["CLINICAL_HOURS", "a lot"]],
+    });
+    expect(hoursToCheck([activity()], unclear)).toEqual([]);
+    expect(hoursToCheck([activity()], student({ facts: [] }).facts)).toEqual(
+      [],
+    );
   });
 });
 
 describe("ready to submit", () => {
   it("never calls something done just because nobody mentioned it", () => {
-    const states = applicationChecks(facts()).map(({ state }) => state);
-    expect(states).toEqual([
-      "todo",
-      "todo",
-      "unknown",
-      "unknown",
-      "todo",
-      "todo",
+    const { needed, canFollow } = applicationChecks(facts());
+    expect(needed.map(({ label, state }) => [label, state])).toEqual([
+      ["Activities", "todo"],
+      ["School list", "todo"],
+      ["Personal essay", "todo"],
+    ]);
+    expect(canFollow.map(({ label, state }) => [label, state])).toEqual([
+      ["Letters", "unknown"],
+      ["Official transcripts", "unknown"],
+      ["MCAT score", "todo"],
     ]);
   });
 
@@ -112,28 +168,61 @@ describe("ready to submit", () => {
     });
   });
 
-  it("follows the task for letters", () => {
-    const letters = (isDone: boolean) =>
-      check("Letters", {
-        tasks: [{ kind: "LETTERS", title: "Ask two professors", isDone }],
-      });
-    expect(letters(false)).toMatchObject({
+  it("only the counselor can say the letters are ready", () => {
+    expect(check("Letters", { tasks: [task({})] })).toMatchObject({
       state: "todo",
       detail: "Not finished: Ask two professors",
     });
-    expect(letters(true)?.state).toBe("done");
+    // Asking for a letter isn't the same as having it.
+    expect(check("Letters", { tasks: [task({ isDone: true })] })).toMatchObject(
+      { state: "unknown", detail: "Done so far: Ask two professors" },
+    );
+    expect(check("Letters", { stepsDone: ["LETTERS"] })?.state).toBe("done");
   });
 
-  it("only looks at school essays once the application is in", () => {
-    const applied = facts({
-      stage: "APPLIED",
-      schoolEssays: [essay(), essay({ title: "A failure", draft: "" })],
+  it("doesn't call a school list finished because it has a school", () => {
+    expect(check("School list", { schoolCount: 1 })).toMatchObject({
+      state: "unknown",
+      detail: "1 school so far",
     });
-    expect(applicationChecks(applied).map(({ label }) => label)).toEqual([
+    const stepsDone = ["SCHOOL_LIST" as const];
+    expect(check("School list", { schoolCount: 9, stepsDone })?.state).toBe(
+      "done",
+    );
+    expect(check("School list", { schoolCount: 0, stepsDone })?.state).toBe(
+      "todo",
+    );
+  });
+});
+
+describe("after submitting", () => {
+  it("only looks at school essays", () => {
+    const schoolEssays = [essay(), essay({ title: "A failure", draft: "" })];
+    expect(
+      allChecks({ stage: "APPLIED", schoolEssays }).map(({ label }) => label),
+    ).toEqual(["Why this school", "A failure"]);
+    expect(allChecks({ stage: "INTERVIEWING" })).toEqual([]);
+  });
+
+  it("keeps essays that are only known as a task", () => {
+    const owed = task({
+      kind: "SECONDARY_ESSAY",
+      title: "Eastern Virginia essays",
+      deadlineId: "eastern-virginia",
+    });
+    const labels = (changes: Partial<ApplicationFacts>) =>
+      allChecks({ stage: "APPLIED", tasks: [owed], ...changes }).map(
+        ({ label }) => label,
+      );
+    expect(labels({})).toEqual(["Eastern Virginia essays"]);
+    expect(labels({ schoolEssays: [essay()] })).toEqual([
       "Why this school",
-      "A failure",
+      "Eastern Virginia essays",
     ]);
-    expect(applicationChecks(facts({ stage: "INTERVIEWING" }))).toEqual([]);
+    // Its own essays are here now, and say more than the task does.
+    expect(
+      labels({ schoolEssays: [essay({ deadlineId: "eastern-virginia" })] }),
+    ).toEqual(["Why this school"]);
   });
 });
 
@@ -141,5 +230,16 @@ describe("demo applications", () => {
   it("belong to students who exist", () => {
     const ids = buildDemoCaseload("2026-12-22").students.map(({ id }) => id);
     expect(ids).toEqual(expect.arrayContaining(Object.keys(DEMO_APPLICATIONS)));
+  });
+
+  it("have finished essays that fit the limit and look like real ones", () => {
+    const essays = Object.values(DEMO_APPLICATIONS).flatMap(
+      ({ personalEssay }) => personalEssay ?? [],
+    );
+    for (const { status, draft = "" } of essays) {
+      if (!status || status === "DRAFTING") continue;
+      expect(draft.length).toBeGreaterThan(3500);
+      expect(draft.length).toBeLessThanOrEqual(5300);
+    }
   });
 });

@@ -1,6 +1,12 @@
-import type { EssayStatus, Stage, TaskKind } from "@/generated/prisma/enums";
-import type { ResolvedFact } from "@/lib/facts/types";
-import { ESSAY_STATUS_LABELS } from "@/lib/labels";
+import type {
+  ActivityKind,
+  ApplicationStep,
+  EssayStatus,
+  Stage,
+  TaskKind,
+} from "@/generated/prisma/enums";
+import type { FactField, ResolvedFact } from "@/lib/facts/types";
+import { ACTIVITY_LABELS, ESSAY_STATUS_LABELS } from "@/lib/labels";
 import { countOf, listOf } from "@/lib/words";
 import { AMCAS } from "./amcas";
 
@@ -9,9 +15,11 @@ export type EssayDraft = {
   status: EssayStatus;
   draft: string;
   maxLength: number | null;
+  deadlineId: string | null;
 };
 
 export type ActivityEntry = {
+  kind: ActivityKind;
   title: string;
   hours: number | null;
   description: string;
@@ -24,8 +32,8 @@ export type Check = {
   label: string;
   state: "done" | "todo" | "unknown";
   detail: string;
-  /** The task that would answer this, when nobody has added one. */
-  missingTask?: { kind: TaskKind; title: string };
+  /** Set when only the counselor can say it's finished. */
+  step?: ApplicationStep;
 };
 
 export type ApplicationFacts = {
@@ -33,7 +41,13 @@ export type ApplicationFacts = {
   personalEssay: EssayDraft | null;
   schoolEssays: EssayDraft[];
   activities: ActivityEntry[];
-  tasks: { kind: TaskKind; title: string; isDone: boolean }[];
+  tasks: {
+    kind: TaskKind;
+    title: string;
+    isDone: boolean;
+    deadlineId: string | null;
+  }[];
+  stepsDone: ApplicationStep[];
   mcatScore: ResolvedFact;
   schoolCount: number;
 };
@@ -44,7 +58,7 @@ export function charactersOver(text: string, max: number | null): number {
 }
 
 export function essayStatusLabel(essay: EssayDraft | null): string {
-  if (!essay?.draft) return "Not started";
+  if (!essay?.draft) return "No draft here yet";
   const over = charactersOver(essay.draft, essay.maxLength);
   const status = ESSAY_STATUS_LABELS[essay.status];
   return over > 0 ? `${status}, ${countOf(over, "character")} over` : status;
@@ -72,6 +86,48 @@ export function activityProblems(activity: ActivityEntry): string[] {
   return problems;
 }
 
+/** Hours this close to the student's record count as the same. */
+const HOURS_TOLERANCE = 0.1;
+
+const HOURS_ON_FILE = [
+  ["CLINICAL", "CLINICAL_HOURS"],
+  ["RESEARCH", "RESEARCH_HOURS"],
+  ["VOLUNTEERING", "VOLUNTEER_HOURS"],
+] as const satisfies [ActivityKind, FactField][];
+
+/** Where the activities don't add up to the hours on the student's record. */
+export function hoursToCheck(
+  activities: ActivityEntry[],
+  facts: Record<FactField, ResolvedFact>,
+): string[] {
+  if (activities.length === 0) return [];
+  return HOURS_ON_FILE.flatMap(([kind, field]) => {
+    const fact = facts[field];
+    if (fact.state !== "known" || typeof fact.reading.value !== "number") {
+      return [];
+    }
+    const onFile = fact.reading.value;
+    const name = ACTIVITY_LABELS[kind];
+    const listed = activities.filter((activity) => activity.kind === kind);
+    if (listed.length === 0) {
+      return onFile > 0
+        ? [`${name}: ${hoursOf(onFile)} on file, none listed here.`]
+        : [];
+    }
+    // An entry without hours already says so.
+    if (listed.some(({ hours }) => hours === null)) return [];
+    const here = listed.reduce((sum, { hours }) => sum + (hours ?? 0), 0);
+    return Math.abs(here - onFile) > onFile * HOURS_TOLERANCE
+      ? [`${name}: ${hoursOf(here)} here, ${hoursOf(onFile)} on file.`]
+      : [];
+  });
+}
+
+/** "1 hour", "1,150 hours". */
+export function hoursOf(hours: number): string {
+  return `${hours.toLocaleString("en-US")} ${hours === 1 ? "hour" : "hours"}`;
+}
+
 /** Whether the main application has gone in. Set by the student's stage. */
 export function isSubmitted(stage: Stage): boolean {
   return (
@@ -81,38 +137,55 @@ export function isSubmitted(stage: Stage): boolean {
   );
 }
 
-/** What stands between a student and the submit button, in AMCAS order. */
-export function applicationChecks(facts: ApplicationFacts): Check[] {
-  if (isSubmitted(facts.stage)) return schoolEssayChecks(facts);
-  return [
-    essayCheck("Personal essay", facts.personalEssay),
-    activitiesCheck(facts.activities),
-    taskCheck("Letters", "LETTERS", "Letters of recommendation", facts),
-    taskCheck("Transcript", "TRANSCRIPT", "Send transcript", facts),
-    mcatCheck(facts.mcatScore),
-    schoolListCheck(facts),
-  ];
+/**
+ * What's left to do. Before submitting, that's what AMCAS needs to accept an
+ * application, then what may arrive later. Afterwards it's the school essays.
+ */
+export function applicationChecks(facts: ApplicationFacts): {
+  needed: Check[];
+  canFollow: Check[];
+} {
+  if (isSubmitted(facts.stage)) {
+    return { needed: schoolEssayChecks(facts), canFollow: [] };
+  }
+  return {
+    needed: [
+      activitiesCheck(facts.activities),
+      schoolListCheck(facts),
+      essayCheck("Personal essay", facts.personalEssay),
+    ],
+    canFollow: [
+      stepCheck("Letters", "LETTERS", facts),
+      stepCheck("Official transcripts", "TRANSCRIPT", facts),
+      mcatCheck(facts.mcatScore),
+    ],
+  };
 }
 
 function schoolEssayChecks({ schoolEssays, tasks }: ApplicationFacts): Check[] {
-  if (schoolEssays.length > 0) {
-    return schoolEssays.map((essay) => essayCheck(essay.title, essay));
-  }
-  // The work may only be known as a task so far.
-  return tasks
-    .filter((task) => task.kind === "SECONDARY_ESSAY" && !task.isDone)
-    .map(({ title }) => ({
+  // Some work is only known as a task. Once its deadline has essays here,
+  // those say more than the task does.
+  const covered = new Set(schoolEssays.map((essay) => essay.deadlineId));
+  const onlyTasks = tasks.filter(
+    ({ kind, isDone, deadlineId }) =>
+      kind === "SECONDARY_ESSAY" &&
+      !isDone &&
+      (deadlineId === null || !covered.has(deadlineId)),
+  );
+  return [
+    ...schoolEssays.map((essay) => essayCheck(essay.title, essay)),
+    ...onlyTasks.map(({ title }): Check => ({
       label: title,
       state: "todo",
       detail: "No draft here yet",
-    }));
+    })),
+  ];
 }
 
 function essayCheck(label: string, essay: EssayDraft | null): Check {
-  const isDone = essay?.status === "FINAL";
   return {
     label,
-    state: isDone ? "done" : "todo",
+    state: essay?.status === "FINAL" ? "done" : "todo",
     detail: essayStatusLabel(essay),
   };
 }
@@ -136,43 +209,61 @@ function activitiesCheck(activities: ActivityEntry[]): Check {
   return answer("done", `${countOf(total, "activity", "activities")}, no gaps`);
 }
 
-/** Letters and transcripts are tracked as tasks, so the answer is there. */
-function taskCheck(
+/** Tasks give a hint, but only the counselor can say it's finished. */
+function stepCheck(
   label: string,
-  kind: TaskKind,
-  title: string,
-  { tasks }: ApplicationFacts,
+  step: "LETTERS" | "TRANSCRIPT",
+  { tasks, stepsDone }: ApplicationFacts,
 ): Check {
-  const about = tasks.filter((task) => task.kind === kind);
-  const open = about.filter((task) => !task.isDone).map((task) => task.title);
-  if (open.length > 0) {
-    return { label, state: "todo", detail: `Not finished: ${listOf(open)}` };
+  if (stepsDone.includes(step)) {
+    return { label, step, state: "done", detail: "You marked this ready" };
   }
-  return about.length > 0
-    ? { label, state: "done", detail: "Task done" }
-    : {
-        label,
-        state: "unknown",
-        detail: "Nobody has said",
-        missingTask: { kind, title },
-      };
+  const about = tasks.filter((task) => task.kind === step);
+  const titlesOf = (isDone: boolean) =>
+    listOf(about.filter((t) => t.isDone === isDone).map((t) => t.title));
+  if (titlesOf(false)) {
+    const detail = `Not finished: ${titlesOf(false)}`;
+    return { label, step, state: "todo", detail };
+  }
+  const detail = titlesOf(true)
+    ? `Done so far: ${titlesOf(true)}`
+    : "Nobody has said";
+  return { label, step, state: "unknown", detail };
+}
+
+function schoolListCheck({
+  tasks,
+  stepsDone,
+  schoolCount,
+}: ApplicationFacts): Check {
+  const label = "School list";
+  const step = "SCHOOL_LIST";
+  if (schoolCount === 0) {
+    return { label, state: "todo", detail: "No schools yet" };
+  }
+  const detail = `${countOf(schoolCount, "school")} so far`;
+  if (stepsDone.includes(step)) {
+    return {
+      label,
+      step,
+      state: "done",
+      detail: countOf(schoolCount, "school"),
+    };
+  }
+  const isOwed = tasks.some((task) => task.kind === step && !task.isDone);
+  return { label, step, state: isOwed ? "todo" : "unknown", detail };
 }
 
 function mcatCheck(score: ResolvedFact): Check {
   const label = "MCAT score";
-  if (score.state === "known")
-    return { label, state: "done", detail: "On file" };
-  const detail =
-    score.state === "conflict" ? "Sources disagree" : "Not on file";
-  return { label, state: "todo", detail };
-}
-
-function schoolListCheck({ tasks, schoolCount }: ApplicationFacts): Check {
-  const label = "School list";
-  const isOpen = tasks.some(
-    (task) => task.kind === "SCHOOL_LIST" && !task.isDone,
-  );
-  if (schoolCount === 0) return { label, state: "todo", detail: "No schools" };
-  const detail = `${countOf(schoolCount, "school")} so far`;
-  return { label, state: isOpen ? "todo" : "done", detail };
+  switch (score.state) {
+    case "known":
+      return { label, state: "done", detail: "On file" };
+    case "conflict":
+      return { label, state: "todo", detail: "Two sources disagree" };
+    case "unreadable":
+      return { label, state: "todo", detail: "Not clear enough to use" };
+    case "missing":
+      return { label, state: "todo", detail: "Not on file" };
+  }
 }
