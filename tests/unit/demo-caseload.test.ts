@@ -49,6 +49,25 @@ describe("demo caseload", () => {
     expect(stateOf("elena-popescu", "GPA")).toBe("known");
   });
 
+  it("has every kind of detail for several students", () => {
+    const answers = [
+      "leadership",
+      "awards",
+      "employment",
+      "goals",
+      "values",
+      "helpWanted",
+    ] as const;
+    for (const answer of answers) {
+      const filled = demo.students.filter((student) => student[answer]);
+      expect(filled.length, answer).toBeGreaterThanOrEqual(5);
+    }
+    const graduating = demo.facts.filter(
+      ({ field }) => field === "GRADUATION_DATE",
+    );
+    expect(graduating.length).toBeGreaterThanOrEqual(10);
+  });
+
   it("never logs the past in the future, or books a weekend", () => {
     for (const session of demo.sessions) {
       const start = new Date(session.startsAt);
