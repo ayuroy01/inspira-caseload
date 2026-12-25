@@ -171,15 +171,21 @@ export function hoursToCheck(
 const totalHours = (activities: ActivityEntry[]) =>
   activities.reduce((sum, { hours }) => sum + (hours ?? 0), 0);
 
-/** The sides of a student's experience, and the types that show each. */
+/** The sides of a student's experience. One type can show two of them. */
 const SIDES: { name: string; kinds: ActivityKind[] }[] = [
-  { name: "Clinical", kinds: ["PAID_CLINICAL", "SHADOWING"] },
+  {
+    name: "Clinical",
+    kinds: ["PAID_CLINICAL", "VOLUNTEER_CLINICAL", "SHADOWING"],
+  },
   {
     name: "Volunteering",
     kinds: ["VOLUNTEER_CLINICAL", "VOLUNTEER_OTHER", "HEALTH_ADVOCACY"],
   },
   { name: "Research", kinds: ["RESEARCH", "PRESENTATION", "PUBLICATION"] },
-  { name: "Leading and teaching", kinds: ["LEADERSHIP", "TEACHING"] },
+  {
+    name: "Leading and teaching",
+    kinds: ["LEADERSHIP", "TEACHING", "HEALTH_ADVOCACY"],
+  },
 ];
 
 /** How a student's activities spread out, so an empty side stands out. */

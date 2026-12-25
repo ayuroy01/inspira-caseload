@@ -195,6 +195,18 @@ describe("hours", () => {
     ]);
   });
 
+  it("counts a type on both sides when it shows both", () => {
+    const filled = (kind: ActivityEntry["kind"]) =>
+      spreadOf([activity({ kind })])
+        .filter(({ isEmpty }) => !isEmpty)
+        .map(({ name }) => name);
+    expect(filled("VOLUNTEER_CLINICAL")).toEqual(["Clinical", "Volunteering"]);
+    expect(filled("HEALTH_ADVOCACY")).toEqual([
+      "Volunteering",
+      "Leading and teaching",
+    ]);
+  });
+
   it("notices hours that no activity explains", () => {
     const research = [activity({ kind: "RESEARCH" })];
     expect(hoursToCheck(research, clinical)).toEqual([
