@@ -33,6 +33,23 @@ test("finds a student by name and opens them", async ({ page }) => {
   ).toBeVisible();
 });
 
+test("the full list shows each student's next deadline and tasks", async ({
+  page,
+}) => {
+  await page.goto("/students?search=chloe");
+  const main = page.getByRole("main");
+  await expect(main).toContainText(
+    "Interview at Oregon Health & Science University",
+  );
+  await page.goto("/students?search=hannah");
+  if (isWide(page)) {
+    const row = page.getByRole("row", { name: /Hannah Lindqvist/ });
+    await expect(row.getByRole("cell").nth(3)).toHaveText("2");
+  } else {
+    await expect(main).toContainText("2 tasks owed");
+  }
+});
+
 test("goes through every student page by page", async ({ page }) => {
   await page.goto("/students?sort=name");
   await expect(page.getByText("Page 1 of 2")).toBeVisible();
@@ -55,6 +72,16 @@ test("refuses bad input with a clear message", async ({ request }) => {
   );
   expect((await book({ kind: "CHECK_IN", extra: 1 })).status()).toBe(400);
   expect((await request.get("/api/students/nobody")).status()).toBe(404);
+  const task = (data: object) =>
+    request.post("/api/students/amara-okafor/tasks", { data });
+  expect((await task({ title: "  ", dueOn: null })).status()).toBe(400);
+  expect((await task({ title: "a\0b", dueOn: null })).status()).toBe(400);
+  expect((await task({ title: "x".repeat(121), dueOn: null })).status()).toBe(
+    400,
+  );
+  expect((await task({ title: "Essay", dueOn: "2020-01-01" })).status()).toBe(
+    400,
+  );
   // A null character, which the database can't handle.
   expect((await request.get("/api/students/a%00b")).status()).toBe(404);
   const note = await request.put("/api/students/amara-okafor/review", {

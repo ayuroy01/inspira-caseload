@@ -1,8 +1,12 @@
 import { updateTaskSchema } from "@/lib/requests";
 import { endpoint, readBody } from "@/server/api";
-import { updateTask } from "@/server/caseload/actions";
+import { removeTask, updateTask } from "@/server/caseload/actions";
 import { getDb } from "@/server/db";
 
 export const PATCH = endpoint<{ id: string }>(async (request, { id }) =>
   updateTask(getDb(), id, await readBody(request, updateTaskSchema)),
+);
+
+export const DELETE = endpoint<{ id: string }>((_, { id }) =>
+  removeTask(getDb(), id),
 );

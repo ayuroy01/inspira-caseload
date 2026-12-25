@@ -1,6 +1,7 @@
 import type { Ref } from "react";
 import { GroupPill } from "@/components/ui/group-pill";
 import type { CaseloadEntry } from "@/server/caseload/caseload";
+import { AddTaskButton } from "./add-task-button";
 import { Reasons } from "./reasons";
 import { StudentActions } from "./student-actions";
 
@@ -46,9 +47,12 @@ export function StudentPanel({
       </div>
       <StudentActions student={student} today={today} inPanel />
 
-      <h3 className="mt-5 border-b border-line pb-2 text-lg font-semibold">
-        What {student.firstName} owes you
-      </h3>
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2">
+        <h3 className="text-lg font-semibold">
+          What {student.firstName} owes you
+        </h3>
+        <AddTaskButton student={student} today={today} />
+      </div>
       {student.openTasks.length === 0 ? (
         <p className="pt-3">Nothing outstanding.</p>
       ) : (

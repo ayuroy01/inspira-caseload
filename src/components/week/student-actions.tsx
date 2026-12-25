@@ -7,13 +7,14 @@ import { Button, buttonLook } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import type { NextStep } from "@/lib/priority/types";
 import type { CaseloadEntry } from "@/server/caseload/caseload";
+import { AddTaskForm } from "./add-task-form";
 import { BookSessionForm } from "./book-session-form";
 import { NoteForm } from "./note-form";
 import { reviewAction } from "./review-requests";
 import { SnoozeForm } from "./snooze-form";
 import { TaskList } from "./task-list";
 
-type View = "menu" | "book" | "tasks" | "note" | "snooze";
+type View = "menu" | "book" | "tasks" | "add-task" | "note" | "snooze";
 
 /**
  * The suggested step, a one-tap "reviewed", and everything else: under More on
@@ -109,6 +110,9 @@ export function StudentActions({
           {view === "tasks" && (
             <TaskList student={student} today={today} onDone={close} />
           )}
+          {view === "add-task" && (
+            <AddTaskForm student={student} today={today} onDone={close} />
+          )}
           {view === "note" && <NoteForm student={student} onDone={close} />}
           {view === "snooze" && (
             <SnoozeForm student={student} today={today} onDone={close} />
@@ -127,6 +131,8 @@ function sheetTitle(view: View, { name, firstName }: CaseloadEntry): string {
       return `Book a session with ${firstName}`;
     case "tasks":
       return `What ${firstName} owes you`;
+    case "add-task":
+      return `Add a task for ${firstName}`;
     case "note":
       return `Note about ${firstName}`;
     case "snooze":
@@ -187,6 +193,8 @@ function Menu({
     <>
       {choose("book", "Book a session")}
       {choose("tasks", "Tasks they owe you")}
+      {/* The panel has this beside the tasks it lists. */}
+      {look !== "quiet" && choose("add-task", "Add a task")}
       {choose("note", "Add a note")}
       {choose("snooze", "Snooze")}
       <Link

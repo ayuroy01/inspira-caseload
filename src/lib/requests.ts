@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { SessionKind } from "@/generated/prisma/enums";
-import { MAX_NOTE_LENGTH } from "@/lib/config";
+import { MAX_NOTE_LENGTH, MAX_TASK_LENGTH } from "@/lib/config";
 import { fromIsoDate, toIsoDate } from "@/lib/dates";
 
 /** What each endpoint accepts. Anything else is turned away. */
@@ -35,6 +35,20 @@ export const updateSessionSchema = z.strictObject({
   notes: note.nullish(),
 });
 
+export const addTaskSchema = z.strictObject({
+  title: z
+    .string()
+    .trim()
+    .min(1, "Say what the task is.")
+    .max(MAX_TASK_LENGTH, `Keep it under ${MAX_TASK_LENGTH} characters.`)
+    .refine(
+      (text) => !text.includes("\0"),
+      "That task has a character we can't save.",
+    ),
+  /** Null when no date is agreed yet. */
+  dueOn: isoDate.nullable(),
+});
+
 export const updateTaskSchema = z
   .strictObject({
     isDone: z.boolean().optional(),
@@ -65,6 +79,7 @@ export const listStudentsSchema = z.object({
 
 export type BookSession = z.infer<typeof bookSessionSchema>;
 export type UpdateSession = z.infer<typeof updateSessionSchema>;
+export type AddTask = z.infer<typeof addTaskSchema>;
 export type UpdateTask = z.infer<typeof updateTaskSchema>;
 export type SaveReview = z.infer<typeof saveReviewSchema>;
 export type ListStudents = z.infer<typeof listStudentsSchema>;

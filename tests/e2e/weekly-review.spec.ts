@@ -76,6 +76,25 @@ test("finishing late work clears it", async ({ page }) => {
   );
 });
 
+test("a new task shows up at once, and can be undone", async ({ page }) => {
+  await choose(page, "Toby Nguyen", "Add a task");
+  const sheet = page.getByRole("dialog", { name: "Add a task for Toby" });
+  await sheet.getByLabel("What does Toby need to do?").fill("Pick two clubs");
+  await sheet.getByRole("button", { name: "Add it" }).click();
+  await expect(page.getByRole("status")).toContainText("Task added for Toby.");
+
+  const undo = page.getByRole("button", { name: "Undo" });
+  await expect(undo).toBeEnabled();
+  await page.goto("/students/tobias-nguyen");
+  const task = page.getByText("Pick two clubs");
+  await expect(task).toBeVisible();
+  await page.getByRole("button", { name: "Done: Pick two clubs" }).click();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(
+    page.getByRole("button", { name: "Done: Pick two clubs" }),
+  ).toBeVisible();
+});
+
 test("a note is kept with the review", async ({ page }) => {
   await choose(page, "Priya Raman", "Add a note");
   await page

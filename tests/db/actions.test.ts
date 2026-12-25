@@ -1,9 +1,11 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { addDays } from "@/lib/dates";
 import {
+  addTask,
   bookSession,
   cancelBooking,
   clearReview,
+  removeTask,
   saveReview,
   setFactConfirmed,
   updateSession,
@@ -64,6 +66,38 @@ describe("booking", () => {
 });
 
 describe("tasks", () => {
+  it("can be added, with or without a date, and taken back", async () => {
+    const add = (title: string, dueOn: string | null, id = "liam-osullivan") =>
+      addTask(db, id, { title, dueOn }, TODAY);
+    const { id } = await add("Send transcript", "2026-12-30");
+    await add("Think about schools", null);
+    expect((await find("liam-osullivan")).openTasks).toMatchObject([
+      { title: "Send transcript", dueLabel: "Due Dec 30, in 8 days" },
+      { title: "Think about schools", dueLabel: "No date agreed" },
+    ]);
+    await removeTask(db, id);
+    expect((await find("liam-osullivan")).openTasks).toHaveLength(1);
+
+    await expect(add("Late", "2026-12-21")).rejects.toThrow("later day");
+    await expect(add("Far", "2028-01-10")).rejects.toThrow("next year");
+    await expect(add("Lost", null, "nobody")).rejects.toThrow("no longer");
+  });
+
+  it("never deletes finished work", async () => {
+    const task = (await find("ruth-abramson")).openTasks[0];
+    if (!task) throw new Error("No task");
+    await updateTask(db, task.id, { isDone: true }, NOW);
+    await expect(removeTask(db, task.id)).rejects.toThrow("no longer exists");
+  });
+
+  it("shows the nearest open deadline for everyone", async () => {
+    expect((await find("chloe-bennett")).nextDeadline?.when).toMatch(/^in /);
+    expect((await find("elena-popescu")).nextDeadline?.when).toContain(
+      "estimated",
+    );
+    expect((await find("caleb-thornton")).nextDeadline).toBeNull();
+  });
+
   it("can be finished, reopened and moved", async () => {
     const late = (await find("ruth-abramson")).openTasks[0];
     if (!late) throw new Error("No task");

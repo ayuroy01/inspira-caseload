@@ -11,6 +11,7 @@ import {
 } from "@/lib/dates";
 import { prioritize, urgentKeys } from "@/lib/priority/prioritize";
 import type {
+  AddTask,
   BookSession,
   SaveReview,
   UpdateSession,
@@ -21,6 +22,7 @@ import { snapshotInclude, toSnapshot } from "./snapshot";
 
 const MAX_DAYS_AHEAD = 365;
 const MAX_UPCOMING_SESSIONS = 20;
+const MAX_OPEN_TASKS = 30;
 
 const invalid = (message: string) =>
   new ApiError(400, "invalid_input", message);
@@ -75,6 +77,40 @@ export async function updateSession(
     where: { id: sessionId },
     data: { status, notes: notes === undefined ? undefined : notes || null },
   });
+}
+
+export async function addTask(
+  db: PrismaClient,
+  studentId: string,
+  { title, dueOn }: AddTask,
+  today: IsoDate,
+) {
+  if (dueOn && dueOn < today) throw invalid("Choose today or a later day.");
+  if (dueOn && dueOn > addDays(today, MAX_DAYS_AHEAD)) {
+    throw invalid("Choose a date within the next year.");
+  }
+  await requireStudent(db, studentId);
+  const open = await db.task.count({ where: { studentId, completedAt: null } });
+  if (open >= MAX_OPEN_TASKS) {
+    throw invalid("This student already has plenty of tasks.");
+  }
+  return db.task.create({
+    data: {
+      studentId,
+      kind: "OTHER",
+      title,
+      dueOn: dueOn && fromIsoDate(dueOn),
+    },
+    select: { id: true },
+  });
+}
+
+/** Takes back an open task. Finished ones are history and stay. */
+export async function removeTask(db: PrismaClient, taskId: string) {
+  const { count } = await db.task.deleteMany({
+    where: { id: taskId, completedAt: null },
+  });
+  if (count === 0) throw notFound("task");
 }
 
 export async function updateTask(

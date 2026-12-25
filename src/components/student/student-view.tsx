@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { buttonLook } from "@/components/ui/button";
 import { Reasons } from "@/components/week/reasons";
+import { AddTaskButton } from "@/components/week/add-task-button";
 import { TaskList } from "@/components/week/task-list";
 import type { StudentDetail } from "@/server/caseload/student-detail";
 import { About } from "./about";
@@ -96,6 +97,12 @@ export function StudentView({
                   </ul>
                 </details>
               )}
+              <div className="mt-4">
+                <AddTaskButton
+                  student={{ id: student.id, firstName: student.firstName }}
+                  today={today}
+                />
+              </div>
             </Card>
           </Section>
 
