@@ -2,25 +2,27 @@
 
 import { useEffect, useRef } from "react";
 import { AMCAS } from "@/lib/application/amcas";
+import { draftNumber, nextDraft } from "@/lib/application/turns";
 import type { Application, EssayRecord } from "@/server/caseload/application";
 import { EditButton } from "./edit-button";
-import { draftNumber, newEssay, nextDraft } from "./essay-body";
+import { newEssay } from "./essay-body";
 import { EssayForm } from "./essay-form";
+import { WhatChanged } from "./what-changed";
 import { Feedback, Writing } from "./writing";
 
 export function Essays({
-  studentId,
+  student,
   application: { essays, deadlines, isSubmitted },
   today,
 }: {
-  studentId: string;
+  student: { id: string; name: string };
   application: Application;
   today: string;
 }) {
   // Once the application is in, a missing one is only missing from here.
   const needsPersonal =
     !isSubmitted && !essays.some((essay) => essay.kind === "PERSONAL");
-  const shared = { studentId, deadlines, today };
+  const shared = { studentId: student.id, deadlines, today };
   return (
     <>
       {essays.length === 0 && !needsPersonal && <p>None here yet.</p>}
@@ -31,7 +33,7 @@ export function Essays({
             <p className="text-soft">No draft here yet</p>
             <div className="mt-2">
               <EditButton
-                title="Personal essay"
+                title={`${student.name}: Personal essay`}
                 form={(close) => (
                   <EssayForm
                     {...shared}
@@ -49,48 +51,51 @@ export function Essays({
             </div>
           </li>
         )}
-        {essays.map((essay) => (
-          <li key={essay.id} className="py-4 first:pt-0 last:pb-0">
-            <EssaySummary essay={essay} />
-            <div className="mt-2 flex flex-wrap gap-2">
-              <EditButton
-                label={`Edit or give feedback: ${essay.title}`}
-                title={essay.title}
-                form={(close) => (
-                  <EssayForm
-                    {...shared}
-                    saved={essay}
-                    id={essay.id}
-                    onDone={close}
-                  />
-                )}
-              >
-                Edit or give feedback
-              </EditButton>
-              {essay.status === "DRAFTING" && essay.draft && (
+        {essays.map((essay) => {
+          const edit = essay.draft ? "Edit or give feedback" : "Add the draft";
+          return (
+            <li key={essay.id} className="py-4 first:pt-0 last:pb-0">
+              <EssaySummary essay={essay} />
+              <div className="mt-2 flex flex-wrap gap-2">
                 <EditButton
-                  label={`Add the next draft: ${essay.title}`}
-                  title={`${essay.title}, draft ${draftNumber(essay) + 1}`}
+                  label={`${edit}: ${essay.title}`}
+                  title={`${student.name}: ${essay.title}`}
                   form={(close) => (
                     <EssayForm
                       {...shared}
                       saved={essay}
-                      start={nextDraft(essay)}
                       id={essay.id}
                       onDone={close}
                     />
                   )}
                 >
-                  Add the next draft
+                  {edit}
                 </EditButton>
-              )}
-            </div>
-          </li>
-        ))}
+                {essay.status === "DRAFTING" && essay.draft && (
+                  <EditButton
+                    label={`Add the next draft: ${essay.title}`}
+                    title={`${student.name}: ${essay.title}, draft ${draftNumber(essay) + 1}`}
+                    form={(close) => (
+                      <EssayForm
+                        {...shared}
+                        saved={essay}
+                        start={nextDraft(essay)}
+                        id={essay.id}
+                        onDone={close}
+                      />
+                    )}
+                  >
+                    Add the next draft
+                  </EditButton>
+                )}
+              </div>
+            </li>
+          );
+        })}
       </ul>
       <div className="mt-4">
         <EditButton
-          title="Add a school essay"
+          title={`${student.name}: add a school essay`}
           form={(close) => (
             <EssayForm
               {...shared}
@@ -110,6 +115,7 @@ function EssaySummary({ essay }: { essay: EssayRecord }) {
   const { status, draft, earlierDrafts } = essay;
   const isWaiting = status === "TO_REVIEW";
   const number = draftNumber(essay);
+  const lastDraft = earlierDrafts.at(-1);
 
   // A draft that's been answered folds away, which moves everything else.
   const heading = useRef<HTMLHeadingElement>(null);
@@ -126,16 +132,13 @@ function EssaySummary({ essay }: { essay: EssayRecord }) {
         {essay.title}
       </h3>
       <p className={isWaiting ? "text-soon" : "text-soft"}>
-        {[
-          earlierDrafts.length > 0 && `Draft ${number}`,
-          essay.statusLabel,
-          essay.arrivedLabel,
-        ]
+        {[lastDraft && `Draft ${number}`, essay.statusLabel, essay.arrivedLabel]
           .filter(Boolean)
           .join(". ")}
       </p>
       {essay.lengthLabel && <p className="text-soft">{essay.lengthLabel}</p>}
       {essay.dueLabel && <p className="text-soft">{essay.dueLabel}</p>}
+      {essay.nextDueLabel && <p className="text-soft">{essay.nextDueLabel}</p>}
       <Feedback text={essay.feedback} canCopy />
       {draft && (
         <Writing
@@ -145,6 +148,13 @@ function EssaySummary({ essay }: { essay: EssayRecord }) {
         >
           <p className="whitespace-pre-line">{draft}</p>
         </Writing>
+      )}
+      {draft && lastDraft && (
+        <WhatChanged
+          since={`draft ${lastDraft.number}`}
+          before={lastDraft.draft}
+          after={draft}
+        />
       )}
       {/* The newest first, since that's the one to compare with. */}
       {earlierDrafts.toReversed().map((earlier) => (

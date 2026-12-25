@@ -3,7 +3,7 @@
 import { useAction } from "@/components/ui/action-provider";
 import { Button } from "@/components/ui/button";
 import type { Check } from "@/lib/application/checks";
-import { andTickedOff, reopenTasks } from "./finished";
+import { andTickedOff, tickedOff } from "./finished";
 
 const STATES = {
   done: { word: "Ready", look: "bg-ok-tint text-ok" },
@@ -72,7 +72,11 @@ function StepButton({
           done: isDone
             ? `${label}: back on the list.`
             : andTickedOff(`${label}: marked ready.`),
-          undo: (data) => [change(isDone), ...reopenTasks(data)],
+          undo: (data) => {
+            const request = change(isDone);
+            const reopen = tickedOff(data);
+            return { ...request, body: { ...request.body, reopen } };
+          },
         })
       }
     >

@@ -10,7 +10,7 @@ test("a waiting draft leads from this week to the essay itself", async ({
   page,
 }) => {
   await page.goto("/");
-  await expect(page.getByText("3 drafts to read:")).toBeVisible();
+  await expect(page.getByText("4 drafts to read:")).toBeVisible();
   const ruth = await open(page, "Ruth Abramson");
   await expect(ruth).toContainText(
     "Personal essay: waiting 9 days for you to read it.",
@@ -46,14 +46,78 @@ test("feedback hands the draft back to the student", async ({ page }) => {
   await feedback.fill("");
   await expect(status).toHaveValue("TO_REVIEW");
   await expect(arrived).toHaveValue(day);
-  await feedback.fill("Lovely. Send it.");
+  await feedback.fill("Lovely. One more pass.");
+  // Asking for the next one puts it on the student's list.
+  const due = sheet.getByLabel("Next version due (optional)");
+  await expect(due).toHaveValue(/^\d{4}-\d\d-\d\d$/);
   await sheet.getByRole("button", { name: "Save" }).click();
 
-  await expect(essays).toContainText("Lovely. Send it.");
+  await expect(page.getByRole("status")).toContainText("Next version due");
+  await expect(essays).toContainText("Lovely. One more pass.");
   await expect(essays).toContainText("With the student");
   await expect(region(page, "Ready to submit?")).not.toContainText("draft");
+  await page.goto("/students/olivia-ferreira");
+  const tasks = region(page, "Tasks");
+  await expect(tasks).toContainText("Personal essay, draft 4");
+
+  // The fourth draft comes in, and nobody has to tick anything off.
+  await page.goto("/students/olivia-ferreira/application");
+  await essays
+    .getByRole("button", { name: "Add the next draft: Personal essay" })
+    .click();
+  await sheet.getByRole("textbox", { name: "Draft" }).fill("The last one.");
+  await sheet.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("status")).toContainText(
+    "Also ticked off: Personal essay, draft 4.",
+  );
   await page.getByRole("button", { name: "Undo" }).click();
-  await expect(essays).toContainText("Arrived 2 days ago");
+  await expect(page.getByRole("status")).toContainText("Undone.");
+  await page.goto("/students/olivia-ferreira");
+  await expect(tasks).toContainText("Personal essay, draft 4");
+});
+
+test("shows what changed since the last draft", async ({ page }) => {
+  await page.goto("/students/olivia-ferreira/application");
+  const essays = region(page, "Essays");
+  await essays.getByText("See what changed since draft 2").click();
+  await expect(essays.locator("ins").nth(1)).toBeVisible();
+  await expect(essays.locator("del").nth(1)).toBeVisible();
+});
+
+test("an activity that came in can be waved through", async ({ page }) => {
+  await page.goto("/students/ruth-abramson/application");
+  const activities = region(page, "Activities");
+  const ready = region(page, "Ready to submit?");
+  await expect(ready).toContainText("1 of 3 for you to read");
+  // Already open, like a draft that's waiting.
+  await expect(activities.getByText(/mill/).last()).toBeVisible();
+  const good = activities.getByRole("button", {
+    name: "Looks good: Oral history of a mill town",
+  });
+  await good.click();
+  await expect(ready).not.toContainText("1 of 3 for you to read");
+  await expect(good).toHaveCount(0);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(good).toBeVisible();
+});
+
+test("a new activity uses the types AMCAS has", async ({ page }) => {
+  await page.goto("/students/noor-rahimi/application");
+  await page.getByRole("button", { name: "Add an activity" }).click();
+  const sheet = page.getByRole("dialog");
+  await sheet.getByLabel("Activity", { exact: true }).fill("Poster on sleep");
+  const kind = sheet.getByLabel("Experience type in AMCAS");
+  await expect(kind.locator("option:not([disabled])")).toHaveCount(19);
+  const toCome = sheet.getByLabel("Hours still to come");
+  await kind.selectOption("VOLUNTEER_CLINICAL");
+  await expect(toCome).toBeVisible();
+  // AMCAS doesn't take planned hours for a poster.
+  await kind.selectOption("PRESENTATION");
+  await expect(toCome).toHaveCount(0);
+  await sheet.getByRole("button", { name: "Save" }).click();
+  await expect(region(page, "Activities")).toContainText(
+    "AMCAS also needs dates, an organization and a contact.",
+  );
 });
 
 test("the next draft keeps the last one, and ticks off its task", async ({
@@ -105,7 +169,7 @@ test("fixing an activity clears its problem", async ({ page }) => {
       name: "Edit or give feedback: Emergency department scribe",
     })
     .click();
-  await page.getByLabel("Total hours").fill("510");
+  await page.getByLabel("Hours done").fill("510");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(activities).toContainText("510 hours");
   await expect(activities).not.toContainText("No hours yet.");
@@ -121,7 +185,7 @@ test("compares activity hours with the profile", async ({ page }) => {
     .click();
   const sheet = page.getByRole("dialog");
   await expect(sheet).toContainText("Which patient do you still think about");
-  const hours = sheet.getByLabel("Total hours");
+  const hours = sheet.getByLabel("Hours done");
   await hours.fill("1400");
   // Scrolling over the box used to change the number.
   await hours.hover();
@@ -220,6 +284,23 @@ test("closing with unsaved writing asks first", async ({ page }) => {
   await page.mouse.click(5, 5);
   await sheet.getByRole("button", { name: "Close without saving" }).click();
   await expect(sheet).toHaveCount(0);
+});
+
+test("the Back button doesn't throw writing away", async ({ page }) => {
+  await page.goto("/students/priya-raman");
+  await page.getByRole("link", { name: "Essays and activities" }).click();
+  await page
+    .getByRole("button", { name: "Edit or give feedback: Personal essay" })
+    .click();
+  const sheet = page.getByRole("dialog");
+  await sheet.getByLabel("Your feedback").click();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type("Half a thought");
+  await page.evaluate(() => history.back());
+  await expect(sheet.getByRole("alert")).toContainText("without saving");
+  await sheet.getByRole("button", { name: "Keep editing" }).click();
+  await expect(sheet.getByLabel("Your feedback")).toHaveValue("Half a thought");
+  await expect(page).toHaveURL(/application$/);
 });
 
 test("pasting too much says so instead of cutting it off", async ({ page }) => {

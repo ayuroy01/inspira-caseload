@@ -3,26 +3,23 @@
 import { useState } from "react";
 import { useAction } from "@/components/ui/action-provider";
 import { Button } from "@/components/ui/button";
-import {
-  DateInput,
-  Field,
-  inputLook,
-  NumberInput,
-  Select,
-} from "@/components/ui/field";
+import { Field, inputLook, NumberInput, Select } from "@/components/ui/field";
 import type { EssayStatus } from "@/generated/prisma/enums";
+import { statusAfter, suggestedDueDay } from "@/lib/application/turns";
 import {
   MAX_DRAFT_LENGTH,
   MAX_FEEDBACK_LENGTH,
   MAX_TASK_LENGTH,
 } from "@/lib/config";
 import { ESSAY_STATUS_LABELS } from "@/lib/labels";
-import type { SaveEssay } from "@/lib/requests";
+import type { Essay } from "@/lib/requests";
 import type { Application } from "@/server/caseload/application";
 import { essayBody } from "./essay-body";
-import { andTickedOff, reopenTasks } from "./finished";
+import { andNextDue, andTickedOff, tickedOff } from "./finished";
 import { TextBox } from "./text-box";
-import { Feedback } from "./writing";
+import { ArrivedField, NextDueField } from "./turn-fields";
+import { WhatChanged } from "./what-changed";
+import { Feedback, Writing } from "./writing";
 
 /** Adds an essay, or changes the one it's given. */
 export function EssayForm({
@@ -38,54 +35,53 @@ export function EssayForm({
   deadlines: Application["deadlines"];
   today: string;
   /** What undo goes back to. */
-  saved: SaveEssay;
+  saved: Essay;
   /** What the form opens with, when that's something else. */
-  start?: SaveEssay;
+  start?: Essay;
   /** Missing when it hasn't been saved yet. */
   id?: string;
   onDone: () => void;
 }) {
   const { run, isBusy } = useAction();
-  const [form, setForm] = useState({
-    ...start,
-    // Counts from today unless the counselor knows better.
-    receivedOn: start.receivedOn ?? today,
-  });
+  const [form, setForm] = useState(start);
+  // These follow from what's typed, until the counselor says otherwise.
+  const [chosenStatus, setChosenStatus] = useState<EssayStatus | null>(null);
+  const [chosenDue, setChosenDue] = useState<string | null>(null);
+
+  const status = chosenStatus ?? statusAfter(start, form);
+  const receivedOn = form.receivedOn ?? today;
+  const feedback = form.feedback.trim();
+  const deadline = deadlines.find((entry) => entry.id === form.deadlineId);
+  const suggestedDue =
+    start.nextDue ??
+    (feedback && feedback !== start.feedback
+      ? suggestedDueDay(today, deadline?.dueOn ?? null)
+      : null);
+  const isWithStudent = status === "DRAFTING" && form.draft.trim() !== "";
+  const nextDue = isWithStudent ? (chosenDue ?? suggestedDue) || null : null;
   const lastDraft = form.earlierDrafts.at(-1);
-
-  function changeDraft(draft: string) {
-    let { status } = form;
-    // Pasting the first words means a draft came in, and it needs reading.
-    if (!start.draft && status !== "FINAL") {
-      if (!form.draft.trim() && draft.trim()) status = "TO_REVIEW";
-      if (!draft.trim()) status = start.status;
-    }
-    setForm({ ...form, draft, status });
-  }
-
-  function changeFeedback(feedback: string) {
-    let { status } = form;
-    const isNew = (text: string) => text.trim() !== start.feedback.trim();
-    const before = isNew(form.feedback);
-    const now = isNew(feedback);
-    // Feedback on a waiting draft hands it back. Clearing it takes that back.
-    if (!before && now && status === "TO_REVIEW") status = "DRAFTING";
-    if (before && !now && status === "DRAFTING") status = start.status;
-    setForm({ ...form, feedback, status });
-  }
 
   async function save() {
     const path = `/api/essays/${id}`;
-    const body = essayBody(form);
+    const body = essayBody({
+      ...form,
+      status,
+      receivedOn: status === "TO_REVIEW" ? receivedOn : null,
+      nextDue,
+    });
+    const isNewDue = nextDue !== saved.nextDue;
+    const done = (words: string) =>
+      andTickedOff(andNextDue(words, isNewDue ? nextDue : null, today));
     const worked = await run(
       id
         ? {
             request: { method: "PUT", path, body },
-            done: andTickedOff("Essay saved."),
-            undo: (data) => [
-              { method: "PUT", path, body: essayBody(saved) },
-              ...reopenTasks(data),
-            ],
+            done: done("Essay saved."),
+            undo: (data) => ({
+              method: "PUT",
+              path,
+              body: { ...essayBody(saved), reopen: tickedOff(data) },
+            }),
           }
         : {
             request: {
@@ -93,14 +89,12 @@ export function EssayForm({
               path: `/api/students/${studentId}/essays`,
               body,
             },
-            done: andTickedOff("Essay added."),
-            undo: (data) => [
-              {
-                method: "DELETE",
-                path: `/api/essays/${(data as { id: string }).id}`,
-              },
-              ...reopenTasks(data),
-            ],
+            done: done("Essay added."),
+            undo: (data) => ({
+              method: "DELETE",
+              path: `/api/essays/${(data as { id: string }).id}`,
+              body: { reopen: tickedOff(data) },
+            }),
           },
     );
     if (worked) onDone();
@@ -108,12 +102,16 @@ export function EssayForm({
 
   async function remove() {
     const worked = await run({
-      request: { method: "DELETE", path: `/api/essays/${id}` },
+      request: {
+        method: "DELETE",
+        path: `/api/essays/${id}`,
+        body: { reopen: [] },
+      },
       done: "Essay removed.",
       undo: () => ({
         method: "POST",
         path: `/api/students/${studentId}/essays`,
-        body: essayBody(saved),
+        body: { ...essayBody(saved), reopen: [] },
       }),
     });
     if (worked) onDone();
@@ -160,7 +158,7 @@ export function EssayForm({
           isRequired={start !== saved}
           limit={form.maxLength}
           value={form.draft}
-          onChange={changeDraft}
+          onChange={(draft) => setForm({ ...form, draft })}
         />
       </div>
       <div className="space-y-4">
@@ -170,6 +168,16 @@ export function EssayForm({
               label={`What you said about draft ${lastDraft.number}`}
               text={lastDraft.feedback || "Nothing."}
             />
+            <Writing summary={`Read draft ${lastDraft.number}`}>
+              <p className="whitespace-pre-line">{lastDraft.draft}</p>
+            </Writing>
+            {form.draft.trim() && (
+              <WhatChanged
+                since={`draft ${lastDraft.number}`}
+                before={lastDraft.draft}
+                after={form.draft}
+              />
+            )}
           </div>
         )}
         <TextBox
@@ -177,36 +185,32 @@ export function EssayForm({
           rows={6}
           limit={MAX_FEEDBACK_LENGTH}
           value={form.feedback}
-          onChange={changeFeedback}
+          onChange={(text) => setForm({ ...form, feedback: text })}
         />
         <Field label="Where is it now?">
           <Select
             name="status"
-            value={form.status}
+            value={status}
             onChange={({ target }) =>
-              setForm({ ...form, status: target.value as EssayStatus })
+              setChosenStatus(target.value as EssayStatus)
             }
           >
-            {Object.entries(ESSAY_STATUS_LABELS).map(([status, label]) => (
-              <option key={status} value={status}>
+            {Object.entries(ESSAY_STATUS_LABELS).map(([value, label]) => (
+              <option key={value} value={value}>
                 {label}
               </option>
             ))}
           </Select>
         </Field>
-        {form.status === "TO_REVIEW" && (
-          <Field label="When did it arrive?">
-            <DateInput
-              required
-              min="2000-01-01"
-              max={today}
-              className={inputLook}
-              value={form.receivedOn}
-              onChange={({ target }) =>
-                setForm({ ...form, receivedOn: target.value })
-              }
-            />
-          </Field>
+        {status === "TO_REVIEW" && (
+          <ArrivedField
+            value={receivedOn}
+            today={today}
+            onChange={(day) => setForm({ ...form, receivedOn: day })}
+          />
+        )}
+        {isWithStudent && (
+          <NextDueField value={nextDue} today={today} onChange={setChosenDue} />
         )}
         {deadlines.length > 0 && (
           <Field label="Which deadline is it for?">
@@ -218,9 +222,9 @@ export function EssayForm({
               }
             >
               <option value="">None, or not known yet</option>
-              {deadlines.map(({ id: deadlineId, label }) => (
-                <option key={deadlineId} value={deadlineId}>
-                  {label}
+              {deadlines.map((entry) => (
+                <option key={entry.id} value={entry.id}>
+                  {entry.label}
                 </option>
               ))}
             </Select>

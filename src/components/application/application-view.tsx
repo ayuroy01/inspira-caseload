@@ -1,10 +1,10 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { readySummary } from "@/lib/application/summary";
 import type { StudentDetail } from "@/server/caseload/student-detail";
 import { Activities } from "./activities";
 import { Checklist } from "./checklist";
 import { Essays } from "./essays";
-import { readySummary } from "./summary";
 
 export function ApplicationView({
   student,
@@ -47,17 +47,17 @@ export function ApplicationView({
             </>
           )}
         </Section>
-        <Section id="essays" title="Essays">
-          <Essays
-            studentId={student.id}
-            application={application}
-            today={today}
-          />
+        <Section id="essays" title="Essays" owner={student.name}>
+          <Essays student={student} application={application} today={today} />
         </Section>
         {/* Too late to add any once the application is in. */}
         {(!isSubmitted || activities.length > 0) && (
           <Section id="activities" title="Activities">
-            <Activities studentId={student.id} application={application} />
+            <Activities
+              student={student}
+              application={application}
+              today={today}
+            />
           </Section>
         )}
       </div>
@@ -68,22 +68,27 @@ export function ApplicationView({
 function Section({
   id,
   title,
+  owner,
   children,
 }: {
   id: string;
   title: string;
+  /** Whose it is, for a section that phones jump straight to. */
+  owner?: string;
   children: ReactNode;
 }) {
   return (
     <section
       id={id}
       aria-labelledby={`${id}-title`}
-      className="min-w-0 rounded-lg border border-line bg-card p-4 sm:p-5"
+      // From lg it starts near the top, so jumping to it can show it all.
+      className="min-w-0 rounded-lg border border-line bg-card p-4 sm:p-5 lg:scroll-mt-96"
     >
-      <h2 id={`${id}-title`} className="mb-3 text-xl font-semibold">
+      <h2 id={`${id}-title`} className="text-xl font-semibold">
         {title}
       </h2>
-      {children}
+      {owner && <p className="text-soft lg:hidden">{owner}</p>}
+      <div className="mt-3">{children}</div>
     </section>
   );
 }

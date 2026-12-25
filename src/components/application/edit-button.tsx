@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useAction } from "@/components/ui/action-provider";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
+import { useSheet } from "@/components/ui/use-sheet";
 
 /** A button that opens a form in a sheet. */
 export function EditButton({
@@ -19,8 +20,7 @@ export function EditButton({
   form: (close: () => void) => ReactNode;
 }) {
   const { isBusy } = useAction();
-  const [isOpen, setIsOpen] = useState(false);
-  const close = () => setIsOpen(false);
+  const { name: isOpen, show, close } = useSheet();
 
   return (
     <>
@@ -28,7 +28,7 @@ export function EditButton({
         aria-label={label}
         // Right after saving, the page still has the old text for a moment.
         disabled={isBusy}
-        onClick={() => setIsOpen(true)}
+        onClick={() => show(true)}
       >
         {children}
       </Button>
