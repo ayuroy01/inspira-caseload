@@ -144,6 +144,41 @@ test("the keyboard undoes too, and the note was kept", async ({ page }) => {
   await expect(reviewed).toHaveCount(0);
 });
 
+test("undo by keyboard never takes away a half-written note", async ({
+  page,
+}) => {
+  const box = page.getByLabel("What do you want to remember?");
+  await choose(page, "Priya Raman", "Add a note");
+  await box.fill("Call Thursday");
+  await page.getByRole("button", { name: "Save and mark reviewed" }).click();
+  await expect(page.getByRole("button", { name: "Undo" })).toBeEnabled();
+
+  await choose(page, "Sofia Marchetti", "Add a note");
+  await box.fill("Half a th");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Keep editing" }).focus();
+  await page.keyboard.press("Control+z");
+  await page.keyboard.press("Enter");
+  // Straight back to where the writing stopped.
+  await expect(box).toBeFocused();
+  await page.keyboard.type("ought");
+  await expect(box).toHaveValue("Half a thought");
+  await expect(section(page, /^Reviewed this week/)).toContainText("Priya");
+});
+
+test("nothing new opens while a save is on its way", async ({ page }) => {
+  await page.route("**/review", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    await route.continue();
+  });
+  const priya = await open(page, "Priya Raman");
+  await priya
+    .getByRole("button", { name: "Mark reviewed: Priya Raman" })
+    .click();
+  const opener = isWide(page) ? "Add a note" : "More for Priya Raman";
+  await expect(priya.getByRole("button", { name: opener })).toBeDisabled();
+});
+
 test("a note is kept with the review", async ({ page }) => {
   await choose(page, "Priya Raman", "Add a note");
   await page

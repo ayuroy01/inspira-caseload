@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useCallback,
   useEffect,
   useId,
   useLayoutEffect,
@@ -38,6 +39,7 @@ export function Sheet({
   const hasChanges = useRef(false);
   const pressedOutside = useRef(false);
   const keepEditing = useRef<HTMLButtonElement>(null);
+  const writingIn = useRef<Element | null>(null);
   const [isAsking, setIsAsking] = useState(false);
   const titleId = useId();
 
@@ -53,6 +55,18 @@ export function Sheet({
     };
   }, [clearError]);
 
+  const ask = useCallback(() => {
+    // Already on screen when someone tries to close it a second time.
+    if (keepEditing.current) return keepEditing.current.focus();
+    writingIn.current = document.activeElement;
+    setIsAsking(true);
+  }, []);
+
+  function goOn() {
+    setIsAsking(false);
+    if (writingIn.current instanceof HTMLElement) writingIn.current.focus();
+  }
+
   // Leaving would lose the writing just the same: reloading, closing the tab,
   // or the browser's Back button. Browsers let a second Back through.
   useEffect(() => {
@@ -64,7 +78,7 @@ export function Sheet({
       if (!hasChanges.current || event.navigationType !== "traverse") return;
       if (!event.cancelable) return;
       event.preventDefault();
-      setIsAsking(true);
+      ask();
     };
     // Missing in browsers from before 2026.
     const navigation = "navigation" in window ? window.navigation : null;
@@ -74,15 +88,13 @@ export function Sheet({
       window.removeEventListener("beforeunload", onReload);
       navigation?.removeEventListener("navigate", onBack);
     };
-  }, [asksBeforeClosing]);
+  }, [asksBeforeClosing, ask]);
 
   function close() {
     if (!asksBeforeClosing || !hasChanges.current) {
       ref.current?.close();
     } else if (!isBusy) {
-      setIsAsking(true);
-      // Already on screen when someone tries to close it a second time.
-      keepEditing.current?.focus();
+      ask();
     }
   }
 
@@ -141,11 +153,7 @@ export function Sheet({
           <div role="alert" className="mt-3 rounded-lg bg-soon-tint p-4">
             <p className="font-medium">Close without saving your changes?</p>
             <div className="mt-3 flex flex-wrap gap-2">
-              <Button
-                ref={keepEditing}
-                autoFocus
-                onClick={() => setIsAsking(false)}
-              >
+              <Button ref={keepEditing} autoFocus onClick={goOn}>
                 Keep editing
               </Button>
               <Button onClick={() => ref.current?.close()}>

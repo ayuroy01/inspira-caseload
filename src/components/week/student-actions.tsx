@@ -83,6 +83,7 @@ export function StudentActions({
             {markReviewed}
             <Button
               aria-label={`More for ${student.name}`}
+              disabled={isBusy}
               onClick={() => setView("menu")}
             >
               More
@@ -156,6 +157,7 @@ function NextStepButton({
   studentId: string;
   onOpen: (view: View) => void;
 }) {
+  const { isBusy } = useAction();
   const href = stepHref(step, studentId);
   if (href) {
     return (
@@ -167,6 +169,7 @@ function NextStepButton({
   return (
     <Button
       look={look}
+      disabled={isBusy}
       onClick={() => onOpen(step.action === "book-session" ? "book" : "tasks")}
     >
       {step.label}
@@ -183,9 +186,12 @@ function Menu({
   onChoose: (view: View) => void;
   look?: "secondary" | "quiet";
 }) {
+  const { isBusy } = useAction();
   const choose = (view: View, label: string) => (
     <Button
       look={look}
+      // The save may be about to take this student off the screen.
+      disabled={isBusy}
       className={look === "quiet" ? "px-3" : ""}
       onClick={() => onChoose(view)}
     >

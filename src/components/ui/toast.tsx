@@ -35,7 +35,8 @@ export function Toast({
     return () => clearTimeout(timer);
   }, [message, leavesByItself, onDismiss]);
 
-  // The quick way there without a mouse. In a text box it undoes typing.
+  // The quick way there without a mouse. In a text box it undoes typing, and
+  // behind an open sheet it could take away the student being written about.
   useEffect(() => {
     if (!undo || isBusy) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -44,9 +45,8 @@ export function Toast({
         return;
       }
       const isElsewhere =
-        target instanceof Element &&
-        target.closest("input, textarea, select, dialog");
-      if (isElsewhere) return;
+        target instanceof Element && target.closest("input, textarea, select");
+      if (isElsewhere || document.querySelector("dialog[open]")) return;
       event.preventDefault();
       void onUndo(undo);
     };
