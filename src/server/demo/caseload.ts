@@ -31,7 +31,8 @@ export function buildDemoCaseload(today: IsoDate) {
     return found.id;
   };
 
-  for (const demo of demoStudents(demoCalendar(today))) {
+  const calendar = demoCalendar(today);
+  for (const demo of demoStudents(calendar)) {
     const { facts, deadlines, tasks, sessions, schools, ...profile } = demo;
     // Readable and the same after every reset, so links keep working.
     const studentId = slug(`${demo.firstName} ${demo.lastName}`);
@@ -49,11 +50,12 @@ export function buildDemoCaseload(today: IsoDate) {
       }),
     );
 
-    const addTask = (task: DemoTask, deadlineId: string | null) =>
+    const addTask = (task: DemoTask, deadlineId?: string, essayId?: string) =>
       rows.tasks.push({
         id: `${studentId}-task-${rows.tasks.length + 1}`,
         studentId,
         deadlineId,
+        essayId,
         kind: task.kind,
         title: task.title,
         dueOn: optionalDay(task.due),
@@ -74,7 +76,7 @@ export function buildDemoCaseload(today: IsoDate) {
       });
       deadline.tasks?.forEach((task) => addTask(task, id));
     });
-    tasks?.forEach((task) => addTask(task, null));
+    tasks?.forEach((task) => addTask(task));
 
     sessions?.forEach((session, index) =>
       rows.sessions.push({
@@ -125,26 +127,40 @@ export function buildDemoCaseload(today: IsoDate) {
       });
     }
     application?.schoolEssays?.forEach((entry, index) => {
-      const { receivedDay, earlierDrafts, deadline, ...essay } = entry;
+      const { receivedDay, nextDueDay, earlierDrafts, deadline, ...essay } =
+        entry;
       const id = `${studentId}-essay-${index + 1}`;
+      const deadlineId = deadline && deadlineIdOf(studentId, deadline);
       addEarlierDrafts(id, { earlierDrafts });
       rows.essays.push({
         id,
         studentId,
         kind: "SCHOOL",
-        deadlineId: deadline && deadlineIdOf(studentId, deadline),
+        deadlineId,
         receivedOn: optionalDay(receivedDay),
         ...essay,
       });
+      if (nextDueDay !== undefined) {
+        const number = (earlierDrafts?.length ?? 0) + 2;
+        const title = `${essay.title}, draft ${number}`;
+        addTask(
+          { kind: "SECONDARY_ESSAY", title, due: nextDueDay },
+          deadlineId,
+          id,
+        );
+      }
     });
-    application?.activities?.forEach((activity, index) =>
+    application?.activities?.forEach((entry, index) => {
+      const { months, receivedDay, ...activity } = entry;
       rows.activities.push({
         id: `${studentId}-activity-${index + 1}`,
         studentId,
+        dates: months && calendar.monthsBetween(...months),
         isMostMeaningful: activity.meaning !== undefined,
+        receivedOn: optionalDay(receivedDay),
         ...activity,
-      }),
-    );
+      });
+    });
   }
   return rows;
 }

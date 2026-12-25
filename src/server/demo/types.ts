@@ -102,14 +102,23 @@ export type DemoSchoolEssay = DemoEssay & {
   maxLength: number | null;
   /** Which of the student's deadlines it's for, by its title. */
   deadline?: string;
+  /** The day the student should send the next draft. */
+  nextDueDay?: number;
 };
 
 export type DemoActivity = {
   kind: ActivityKind;
   title: string;
+  /** Months from today it began and ended. No end means it's still going. */
+  months?: [from: number, to?: number];
+  organization?: string;
+  contact?: string;
   hours?: number;
+  hoursToCome?: number;
   description?: string;
   /** Filled in means it's one of the most meaningful. */
   meaning?: string;
   feedback?: string;
+  /** The day it arrived, while the counselor still has to read it. */
+  receivedDay?: number;
 };

@@ -32,7 +32,10 @@ export const OLIVIA_SECOND_DRAFT = `I have always been curious about the brain. 
 
 Before I tell you about Mr. A, I should explain how I came to be in a memory clinic on a Saturday. I had been looking for a way to see patients, and the clinic needed somebody who could sit still.
 
-${OLIVIA_ESSAY}`;
+${OLIVIA_ESSAY.replace(
+  /On the third day she pointed.*in a week\./,
+  "On the third day she made a joke about the eggs, which taught me that communication comes in many forms.",
+)}`;
 
 export const OLIVIA_FIRST_DRAFT = `I want to be a neurologist because I am fascinated by the brain and because I care about people. During college I have worked toward this goal in several ways.
 

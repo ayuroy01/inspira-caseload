@@ -13,10 +13,10 @@ export async function resetDemoData(db: PrismaClient, today: IsoDate) {
     db.student.createMany({ data: rows.students }),
     db.fact.createMany({ data: rows.facts }),
     db.deadline.createMany({ data: rows.deadlines }),
-    db.task.createMany({ data: rows.tasks }),
     db.session.createMany({ data: rows.sessions }),
     db.targetSchool.createMany({ data: rows.targetSchools }),
     db.essay.createMany({ data: rows.essays }),
+    db.task.createMany({ data: rows.tasks }),
     db.earlierDraft.createMany({ data: rows.earlierDrafts }),
     db.activity.createMany({ data: rows.activities }),
   ]);
