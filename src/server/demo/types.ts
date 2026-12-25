@@ -93,6 +93,8 @@ export type DemoEssay = {
   feedback?: string;
   /** The day a draft arrived that the counselor still has to read. */
   receivedDay?: number;
+  /** Oldest first. */
+  earlierDrafts?: { draft: string; feedback: string }[];
 };
 
 export type DemoSchoolEssay = DemoEssay & {

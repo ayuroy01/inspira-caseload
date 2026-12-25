@@ -7,7 +7,7 @@ import {
   saveActivity,
   saveEssay,
   setStepDone,
-} from "@/server/caseload/application";
+} from "@/server/caseload/application-changes";
 import { getStudentDetail } from "@/server/caseload/student-detail";
 import { getDb } from "@/server/db";
 import { resetDemoData } from "@/server/demo/reset";
@@ -32,6 +32,7 @@ const essay = (changes: Partial<SaveEssay> = {}): SaveEssay => ({
   feedback: "",
   receivedOn: null,
   deadlineId: null,
+  earlierDrafts: [],
   ...changes,
 });
 const waiting = { status: "TO_REVIEW", receivedOn: TODAY } as const;
@@ -139,6 +140,146 @@ describe("parts only the counselor can judge", () => {
     await expect(
       setStepDone(db, "nobody", { step, isDone: true }),
     ).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe("work and tasks agree", () => {
+  const openTasksOf = async (id: string) =>
+    (await getStudentDetail(db, id, TODAY))?.openTasks.map(
+      ({ title }) => title,
+    );
+  /** What the edit form sends back for an essay that's already there. */
+  const current = async (id: string, title: string) => {
+    const found = (await applicationOf(id)).essays.find(
+      (entry) => entry.title === title,
+    );
+    if (!found) throw new Error(`No ${title}`);
+    const { kind, maxLength, status, draft, feedback } = found;
+    const { receivedOn, deadlineId, earlierDrafts } = found;
+    return {
+      id: found.id,
+      essay: essay({
+        ...{ kind, title, maxLength, status, draft, feedback },
+        ...{ receivedOn, deadlineId, earlierDrafts },
+      }),
+    };
+  };
+
+  it("a new draft ticks off the task that asked for it", async () => {
+    const { id, essay: before } = await current(
+      "priya-raman",
+      "Personal essay",
+    );
+    expect(await openTasksOf("priya-raman")).toContain(
+      "Personal statement, first draft",
+    );
+    const after = { ...before, ...waiting, draft: "The stairs." };
+    const { finished } = await saveEssay(db, id, after, TODAY);
+    expect(finished).toMatchObject([
+      { title: "Personal statement, first draft" },
+    ]);
+    expect(await openTasksOf("priya-raman")).toEqual(["Activities list"]);
+  });
+
+  it("feedback, and undoing it, leaves tasks alone", async () => {
+    const { id, essay: before } = await current(
+      "ruth-abramson",
+      "Personal essay",
+    );
+    await db.task.create({
+      data: {
+        studentId: "ruth-abramson",
+        kind: "PERSONAL_STATEMENT",
+        title: "Third draft",
+      },
+    });
+    const handedBack = { ...before, status: "DRAFTING", feedback: "Good" };
+    for (const change of [handedBack as SaveEssay, before]) {
+      expect(await saveEssay(db, id, change, TODAY)).toEqual({ finished: [] });
+    }
+  });
+
+  it("waits until all of a school's essays are in", async () => {
+    const deadlineId = "hannah-lindqvist-deadline-2";
+    const early = essay({ deadlineId, draft: "Because.", ...waiting });
+    // Another Creighton essay hasn't been written yet.
+    expect(
+      (await addEssay(db, "hannah-lindqvist", early, TODAY)).finished,
+    ).toEqual([]);
+
+    const why = "Rosalind Franklin: why this school";
+    const { id, essay: before } = await current("hannah-lindqvist", why);
+    const first = await saveEssay(
+      db,
+      id,
+      { ...before, title: "Why us", ...waiting, draft: "Because of you." },
+      TODAY,
+    );
+    // The other one has been waiting since yesterday.
+    expect(first.finished).toMatchObject([
+      { title: "Rosalind Franklin essays" },
+    ]);
+    expect(await openTasksOf("hannah-lindqvist")).toEqual(["Creighton essays"]);
+  });
+
+  it("marking a part ready ticks off what was owed for it", async () => {
+    const step = "LETTERS" as const;
+    const { finished } = await setStepDone(db, "ruth-abramson", {
+      step,
+      isDone: true,
+    });
+    expect(finished).toMatchObject([
+      { title: "Two new letter writers confirmed" },
+    ]);
+    expect(await openTasksOf("ruth-abramson")).toEqual([]);
+  });
+
+  it("keeps earlier drafts, and puts them all back on undo", async () => {
+    const { id, essay: before } = await current(
+      "olivia-ferreira",
+      "Personal essay",
+    );
+    expect(before.earlierDrafts.map(({ number }) => number)).toEqual([1, 2]);
+    const next = { number: 3, draft: before.draft, feedback: "Send it" };
+    await saveEssay(
+      db,
+      id,
+      { ...before, earlierDrafts: [...before.earlierDrafts, next] },
+      TODAY,
+    );
+    const saved = await current("olivia-ferreira", "Personal essay");
+    expect(saved.essay.earlierDrafts[2]).toEqual(next);
+    await saveEssay(db, id, before, TODAY);
+    expect(await current("olivia-ferreira", "Personal essay")).toEqual({
+      id,
+      essay: before,
+    });
+  });
+});
+
+describe("two saves at once", () => {
+  it("both count, and limits still hold", async () => {
+    await Promise.all(
+      (["LETTERS", "TRANSCRIPT", "SCHOOL_LIST"] as const).map((step) =>
+        setStepDone(db, "noor-rahimi", { step, isDone: true }),
+      ),
+    );
+    const { stepsDone } = await db.student.findUniqueOrThrow({
+      where: { id: "noor-rahimi" },
+    });
+    expect(stepsDone).toHaveLength(3);
+
+    const adding = Array.from({ length: 6 }, () =>
+      addActivity(
+        db,
+        "noor-rahimi",
+        activity({ isMostMeaningful: true, meaning: "Joy." }),
+      ),
+    );
+    const results = await Promise.allSettled(adding);
+    expect(results.filter(({ status }) => status === "fulfilled")).toHaveLength(
+      3,
+    );
   });
 });
 

@@ -34,6 +34,7 @@ const facts = (changes: Partial<ApplicationFacts> = {}): ApplicationFacts => ({
   personalEssay: null,
   schoolEssays: [],
   activities: [],
+  hoursDiffer: false,
   tasks: [],
   stepsDone: [],
   mcatScore: { state: "missing" },
@@ -75,6 +76,10 @@ describe("activities", () => {
     expect(activityProblems(activity({ hours: null }))).toEqual([
       "No hours yet.",
     ]);
+    // An award takes none.
+    expect(activityProblems(activity({ kind: "AWARD", hours: null }))).toEqual(
+      [],
+    );
   });
 
   it("asks why only for the most meaningful ones", () => {
@@ -146,6 +151,7 @@ describe("ready to submit", () => {
   it("never calls something done just because nobody mentioned it", () => {
     const { needed, canFollow } = applicationChecks(facts());
     expect(needed.map(({ label, state }) => [label, state])).toEqual([
+      ["Coursework", "unknown"],
       ["Activities", "todo"],
       ["School list", "todo"],
       ["Personal essay", "todo"],
@@ -159,13 +165,40 @@ describe("ready to submit", () => {
 
   it("needs a most meaningful activity once there are two", () => {
     expect(check("Activities", { activities: [activity()] })?.state).toBe(
-      "done",
+      "unknown",
     );
     const two = [activity(), activity()];
     expect(check("Activities", { activities: two })).toMatchObject({
       state: "todo",
       detail: "None marked as most meaningful",
     });
+  });
+
+  it("only the counselor can say the activities are good enough", () => {
+    const listed = { activities: [activity()] };
+    expect(check("Activities", listed)).toMatchObject({
+      state: "unknown",
+      detail: "1 activity, no gaps found",
+      step: "ACTIVITIES",
+    });
+    expect(check("Activities", { ...listed, hoursDiffer: true })).toMatchObject(
+      { state: "todo", detail: "Hours don't match the profile" },
+    );
+
+    // There can be a good reason why the hours differ, but not for a gap.
+    const stepsDone = ["ACTIVITIES" as const];
+    expect(
+      check("Activities", { ...listed, hoursDiffer: true, stepsDone })?.state,
+    ).toBe("done");
+    const activities = [activity({ description: "" })];
+    expect(check("Activities", { activities, stepsDone })?.state).toBe("todo");
+  });
+
+  it("doesn't let coursework be forgotten, because we can't see it", () => {
+    expect(check("Coursework", {})?.state).toBe("unknown");
+    expect(check("Coursework", { stepsDone: ["COURSEWORK"] })?.state).toBe(
+      "done",
+    );
   });
 
   it("only the counselor can say the letters are ready", () => {

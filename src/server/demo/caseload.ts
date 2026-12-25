@@ -4,7 +4,7 @@ import { AMCAS } from "@/lib/application/amcas";
 import { DEMO_APPLICATIONS } from "./applications";
 import { demoCalendar } from "./calendar";
 import { demoStudents } from "./students";
-import type { DemoDeadline, DemoSession, DemoTask } from "./types";
+import type { DemoDeadline, DemoEssay, DemoSession, DemoTask } from "./types";
 
 /** Every row of the demo caseload, ready to insert table by table. */
 export function buildDemoCaseload(today: IsoDate) {
@@ -16,6 +16,7 @@ export function buildDemoCaseload(today: IsoDate) {
     sessions: [] as Prisma.SessionCreateManyInput[],
     targetSchools: [] as Prisma.TargetSchoolCreateManyInput[],
     essays: [] as Prisma.EssayCreateManyInput[],
+    earlierDrafts: [] as Prisma.EarlierDraftCreateManyInput[],
     activities: [] as Prisma.ActivityCreateManyInput[],
   };
   const day = (offset: number) => fromIsoDate(addDays(today, offset));
@@ -97,11 +98,24 @@ export function buildDemoCaseload(today: IsoDate) {
       }
     }
 
+    const addEarlierDrafts = (essayId: string, demo: DemoEssay) =>
+      demo.earlierDrafts?.forEach((earlier, index) =>
+        rows.earlierDrafts.push({
+          id: `${essayId}-draft-${index + 1}`,
+          essayId,
+          number: index + 1,
+          ...earlier,
+        }),
+      );
+
     const application = DEMO_APPLICATIONS[studentId];
     if (application?.personalEssay) {
-      const { receivedDay, ...essay } = application.personalEssay;
+      const { receivedDay, earlierDrafts, ...essay } =
+        application.personalEssay;
+      const id = `${studentId}-personal-essay`;
+      addEarlierDrafts(id, { earlierDrafts });
       rows.essays.push({
-        id: `${studentId}-personal-essay`,
+        id,
         studentId,
         kind: "PERSONAL",
         title: "Personal essay",
@@ -111,9 +125,11 @@ export function buildDemoCaseload(today: IsoDate) {
       });
     }
     application?.schoolEssays?.forEach((entry, index) => {
-      const { receivedDay, deadline, ...essay } = entry;
+      const { receivedDay, earlierDrafts, deadline, ...essay } = entry;
+      const id = `${studentId}-essay-${index + 1}`;
+      addEarlierDrafts(id, { earlierDrafts });
       rows.essays.push({
-        id: `${studentId}-essay-${index + 1}`,
+        id,
         studentId,
         kind: "SCHOOL",
         deadlineId: deadline && deadlineIdOf(studentId, deadline),

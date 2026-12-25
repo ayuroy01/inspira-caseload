@@ -9,6 +9,7 @@ import {
 import {
   MAX_ACTIVITY_LENGTH,
   MAX_DRAFT_LENGTH,
+  MAX_EARLIER_DRAFTS,
   MAX_FEEDBACK_LENGTH,
   MAX_NOTE_LENGTH,
   MAX_TASK_LENGTH,
@@ -20,6 +21,8 @@ import { fromIsoDate, toIsoDate } from "@/lib/dates";
 const isoDate = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, "Choose a date.")
+  // Typing "26" for the year gives the year 26.
+  .refine((day) => day >= "2000" && day < "2100", "Check the year.")
   .refine((day) => {
     const date = fromIsoDate(day);
     return !Number.isNaN(date.getTime()) && toIsoDate(date) === day;
@@ -114,6 +117,16 @@ export const saveEssaySchema = z.strictObject({
   receivedOn: isoDate.nullable(),
   /** The deadline it's written for, if it has one. */
   deadlineId: z.string().max(100).nullable(),
+  /** Oldest first, each with what the counselor said about it. */
+  earlierDrafts: z
+    .array(
+      z.strictObject({
+        number: z.number().int().min(1).max(1000),
+        draft: longText("the draft", MAX_DRAFT_LENGTH),
+        feedback: longText("the feedback", MAX_FEEDBACK_LENGTH),
+      }),
+    )
+    .max(MAX_EARLIER_DRAFTS),
 });
 
 export const saveActivitySchema = z.strictObject({

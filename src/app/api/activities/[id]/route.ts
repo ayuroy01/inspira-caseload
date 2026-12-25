@@ -1,6 +1,9 @@
 import { saveActivitySchema } from "@/lib/requests";
 import { endpoint, readBody } from "@/server/api";
-import { removeActivity, saveActivity } from "@/server/caseload/application";
+import {
+  removeActivity,
+  saveActivity,
+} from "@/server/caseload/application-changes";
 import { getDb } from "@/server/db";
 
 export const PUT = endpoint<{ id: string }>(async (request, { id }) =>

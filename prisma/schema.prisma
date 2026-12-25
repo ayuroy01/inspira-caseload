@@ -117,6 +117,8 @@ enum ActivityKind {
 
 // Parts of an application only a person can say are finished.
 enum ApplicationStep {
+  COURSEWORK
+  ACTIVITIES
   SCHOOL_LIST
   LETTERS
   TRANSCRIPT
@@ -276,8 +278,23 @@ model Essay {
   student    Student     @relation(fields: [studentId], references: [id], onDelete: Cascade)
   deadline   Deadline?   @relation(fields: [deadlineId], references: [id], onDelete: SetNull)
 
+  earlierDrafts EarlierDraft[]
+
   @@index([studentId])
   @@index([deadlineId])
+}
+
+// A draft the counselor has answered, kept once a newer one replaced it.
+model EarlierDraft {
+  id       String @id @default(cuid())
+  essayId  String
+  // 1 for the first draft.
+  number   Int
+  draft    String
+  feedback String @default("")
+  essay    Essay  @relation(fields: [essayId], references: [id], onDelete: Cascade)
+
+  @@unique([essayId, number])
 }
 
 // One entry in the Work and Activities section of AMCAS.

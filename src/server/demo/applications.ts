@@ -3,6 +3,8 @@ import {
   HANNAH_ESSAY,
   LEILA_ESSAY,
   OLIVIA_ESSAY,
+  OLIVIA_FIRST_DRAFT,
+  OLIVIA_SECOND_DRAFT,
   RUTH_ESSAY,
 } from "./essays";
 import type { DemoApplication } from "./types";
@@ -18,8 +20,18 @@ export const DEMO_APPLICATIONS: Record<string, DemoApplication> = {
       status: "TO_REVIEW",
       receivedDay: -2,
       draft: OLIVIA_ESSAY,
-      feedback:
-        "On your second draft: excellent, the bus route is the heart of it. Trim the opening so we get to him sooner.",
+      earlierDrafts: [
+        {
+          draft: OLIVIA_FIRST_DRAFT,
+          feedback:
+            "This is a list of what you've done. Pick one person from the clinic and stay with them.",
+        },
+        {
+          draft: OLIVIA_SECOND_DRAFT,
+          feedback:
+            "Excellent. The bus route is the heart of it. Trim the opening so we get to him sooner.",
+        },
+      ],
     },
     activities: [
       {
@@ -67,7 +79,7 @@ export const DEMO_APPLICATIONS: Record<string, DemoApplication> = {
         description:
           "Bathed, fed and turned patients on a 14-bed unit, and sat with families overnight. Trained five new aides. Started a notebook at the nurses' desk for what each patient likes to be called, eat and listen to.",
         meaning:
-          "I took this job to pass a year between applications and it's the reason I'm applying again. I learned to wait for the second answer, because the first one is usually \"fine\".",
+          "I nearly left this job after I was rejected, and it's the reason I'm applying again. I learned to wait for the second answer, because the first one is usually \"fine\".",
       },
       {
         kind: "VOLUNTEERING",

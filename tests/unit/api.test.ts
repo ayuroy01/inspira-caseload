@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { Prisma } from "@/generated/prisma/client";
 import { bookSessionSchema, saveReviewSchema } from "@/lib/requests";
 import { ApiError, endpoint, readBody } from "@/server/api";
 
@@ -32,6 +33,19 @@ describe("endpoint", () => {
     });
   });
 
+  it("says so when somebody else just removed or added the same thing", async () => {
+    const failWith = (code: string) =>
+      answer(async () => {
+        throw new Prisma.PrismaClientKnownRequestError("Details", {
+          code,
+          clientVersion: "test",
+        });
+      });
+    expect((await failWith("P2025")).status).toBe(404);
+    expect((await failWith("P2003")).status).toBe(404);
+    expect((await failWith("P2002")).status).toBe(409);
+  });
+
   it("never leaks the details of an unexpected error", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const { status, body } = await answer(async () => {
@@ -53,7 +67,7 @@ describe("readBody", () => {
     await expect(read("{oops")).rejects.toMatchObject({ status: 400 });
     await expect(read('{"studentId":"x"}')).rejects.toThrow();
     await expect(
-      read(JSON.stringify({ note: "a".repeat(50_000) })),
+      read(JSON.stringify({ note: "a".repeat(100_001) })),
     ).rejects.toMatchObject({ status: 413 });
   });
 });
@@ -69,6 +83,8 @@ describe("booking input", () => {
     [{ day: "2027-02-30" }],
     [{ day: "01/05/2027" }],
     [{ day: "9999-99-99" }],
+    // What a date box gives for the year "26".
+    [{ day: "0026-01-05" }],
     [{ time: "25:00" }],
     [{ kind: "PARTY" }],
   ])("refuses %j", (change) => {

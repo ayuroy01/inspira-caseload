@@ -17,7 +17,7 @@ I used to think of the lab and the clinic as two separate parts of my week. Mr. 
 
 I saw the other side of this as a medical assistant on a hospital ward. There is less time there. I took blood pressures at five in the morning and learned to do it without turning on the big light. One patient, a retired teacher recovering from a stroke, could understand everything and say almost nothing. People spoke over her to her son. I started reading her the menu slowly and waiting. It took four minutes to order breakfast. On the third day she pointed at the eggs, then at me, and shook her head, and I realized she was telling me they were terrible. It was the first joke anyone had heard from her in a week.
 
-Not every story goes that way. In the spring Mr. A stopped asking about the bus. His wife still came with him, and still told me about the corner that flooded, but now she told it to me and not to him. I asked the doctor what we could do. She said that some days the work is to slow things down, and some days it is to make sure his wife has somebody to call. She wrote down a number and walked it out to the waiting room herself.
+Not every story goes that way. In the spring Mr. A stopped asking about the bus. His wife still came with him, and still told me about the corner that flooded, but now she told it to me and not to him. I asked the doctor what we could do. She said that some days the work is to slow things down, and some days it is to make sure his wife has somebody to call. Then she went out to the waiting room and sat down beside her.
 
 I went home and phoned my grandfather, who has started repeating his stories. I used to say, "You told me this one." Now I ask him what happened next. Sometimes there is a part I have never heard.
 
@@ -26,6 +26,19 @@ Tutoring organic chemistry has taught me something similar. Most of the students
 I want to be a neurologist because the questions are the ones I would think about anyway, and because so many of the answers are still missing. I would like to help find some of them. But I also want to be the person who walks into the room, sees somebody who has been asked the date by six different people, and thinks to ask how the roads were this morning.
 
 Mr. A's route no longer exists. The city changed the numbers years ago. I looked it up, and then one Saturday I rode what is left of it, all the way to the end and back. It does flood at that corner.`;
+
+/** The start she was asked to trim. The rest was already there. */
+export const OLIVIA_SECOND_DRAFT = `I have always been curious about the brain. In high school I read every book about it that our library had, which was four, and in college I chose neuroscience because it seemed to be the place where all my questions met. This is an essay about what the books left out.
+
+Before I tell you about Mr. A, I should explain how I came to be in a memory clinic on a Saturday. I had been looking for a way to see patients, and the clinic needed somebody who could sit still.
+
+${OLIVIA_ESSAY}`;
+
+export const OLIVIA_FIRST_DRAFT = `I want to be a neurologist because I am fascinated by the brain and because I care about people. During college I have worked toward this goal in several ways.
+
+First, I have spent more than two years in a lab that studies memory. I prepare tissue, run behavior tests and keep the records. This has taught me to be careful and patient. Second, I work as a medical assistant in a hospital, where I have learned to talk with patients and to work in a team. Third, I volunteer in a memory clinic, where I sit with people before their appointments. One patient, who used to drive a bus, asks me about his old route. Finally, I tutor organic chemistry, which has shown me that I enjoy teaching.
+
+All of these experiences have confirmed that medicine is right for me. I believe that my curiosity, my patience and my love of science will make me a good doctor.`;
 
 export const GRACE_ESSAY = `My cousin Tola planned her life around the drive. It was two hours each way to the only doctor near us who treats adults with sickle cell disease, and she had to be well enough to make it.
 
@@ -57,7 +70,7 @@ export const HANNAH_ESSAY = `In the town where I grew up, the vet was closer tha
 
 It stopped being a joke the winter I was sixteen. My dad had chest pain on a Tuesday. He told us on Friday. There had been snow, and it was a fifty-minute drive, and he did not want to be the man who went all that way for heartburn. It was not heartburn. He lived, and he likes to say he was lucky. I have spent a lot of time since then thinking about the three days.
 
-What I remember of the hospital is a nurse practitioner named Carol who drew my dad's heart on the back of a menu. She didn't tell him off for waiting. She asked what the roads were like, and whether he had animals to feed, and only then what we would do next time. She wrote down a number and said, "This one rings at my desk." He kept the menu. It is on our fridge, next to the feed schedule.
+What I remember of the hospital is a nurse practitioner named Carol who drew my dad's heart on the back of a menu. She didn't tell him off for waiting. She asked who was feeding the calves while he was in there, and only then what we would do next time. She wrote down a number and said, "This one rings at my desk." He kept the menu. It is on our fridge, next to the feed schedule.
 
 I went to college thinking I would study biology and come home to teach it. In my first semester I failed a chemistry exam. I had not failed anything before, and I had never asked for help either, which turned out to be the same problem. I went to every office hour after that. By spring I was running the study group, mostly because I was the only one who knew where all the wrong turns were.
 
@@ -101,7 +114,7 @@ I am twenty-five now. I don't think the committee that turned me down was wrong.
 
 Mrs. K was right about the dill, by the way. I make it for my grandmother now, and she says it is almost there.`;
 
-export const LEILA_ESSAY = `We open the bakery at four. By the time my classmates are awake I have already told three people that yes, the bread is fresh, and one man that no, he should not be eating it, because I know what his last blood test said. He told me himself.
+export const LEILA_ESSAY = `We open the bakery at four. By the time my friends are awake I have already told three people that yes, the bread is fresh, and one man that no, he should not be eating it, because I know what his last blood test said. He told me himself.
 
 Mr. S buys the bread anyway. He also comes back every few weeks to tell me his numbers. When they are good he orders something small to celebrate, which I have tried to explain is not how it works.
 

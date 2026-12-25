@@ -22,7 +22,6 @@ export function proxy(request: NextRequest) {
 
   // Next.js reads the code from the request and adds it to its own scripts.
   const headers = new Headers(request.headers);
-  headers.set("x-nonce", nonce);
   headers.set("content-security-policy", policy);
   const response = NextResponse.next({ request: { headers } });
   response.headers.set("content-security-policy", policy);

@@ -7,3 +7,5 @@ export const MAX_FEEDBACK_LENGTH = 2000;
 /** Longer than any limit, so a draft that needs cutting can still be saved. */
 export const MAX_DRAFT_LENGTH = 10_000;
 export const MAX_ACTIVITY_LENGTH = 3000;
+/** Older drafts than these are let go when a new one comes in. */
+export const MAX_EARLIER_DRAFTS = 5;

@@ -41,6 +41,8 @@ export type ApplicationFacts = {
   personalEssay: EssayDraft | null;
   schoolEssays: EssayDraft[];
   activities: ActivityEntry[];
+  /** The activities don't add up to the hours on the profile. */
+  hoursDiffer: boolean;
   tasks: {
     kind: TaskKind;
     title: string;
@@ -57,6 +59,15 @@ export function charactersOver(text: string, max: number | null): number {
   return max === null ? 0 : Math.max(0, text.length - max);
 }
 
+/** "4,334 of 5,300 characters", counted the way AMCAS does. */
+export function lengthOf(text: string, max: number | null): string {
+  const used = text.length.toLocaleString("en-US");
+  if (max !== null) {
+    return `${used} of ${max.toLocaleString("en-US")} characters`;
+  }
+  return `${used} ${text.length === 1 ? "character" : "characters"}`;
+}
+
 export function essayStatusLabel(essay: EssayDraft | null): string {
   if (!essay?.draft) return "No draft here yet";
   const over = charactersOver(essay.draft, essay.maxLength);
@@ -66,9 +77,10 @@ export function essayStatusLabel(essay: EssayDraft | null): string {
 
 /** What to fix in one activity before it can go into AMCAS. */
 export function activityProblems(activity: ActivityEntry): string[] {
-  const { hours, description, isMostMeaningful, meaning } = activity;
+  const { kind, hours, description, isMostMeaningful, meaning } = activity;
   const problems: string[] = [];
-  if (hours === null) problems.push("No hours yet.");
+  // Winning something takes no hours, and AMCAS doesn't ask for them.
+  if (hours === null && kind !== "AWARD") problems.push("No hours yet.");
   if (!description) problems.push("No description yet.");
   const over = charactersOver(description, AMCAS.activityDescription);
   if (over > 0) {
@@ -150,7 +162,8 @@ export function applicationChecks(facts: ApplicationFacts): {
   }
   return {
     needed: [
-      activitiesCheck(facts.activities),
+      courseworkCheck(facts),
+      activitiesCheck(facts),
       schoolListCheck(facts),
       essayCheck("Personal essay", facts.personalEssay),
     ],
@@ -190,23 +203,48 @@ function essayCheck(label: string, essay: EssayDraft | null): Check {
   };
 }
 
-function activitiesCheck(activities: ActivityEntry[]): Check {
-  const answer = (state: Check["state"], detail: string): Check => ({
-    label: "Activities",
-    state,
-    detail,
-  });
+/** Typed into AMCAS itself, so all we can do here is not forget it. */
+function courseworkCheck({ stepsDone }: ApplicationFacts): Check {
+  const about = { label: "Coursework", step: "COURSEWORK" } as const;
+  return stepsDone.includes(about.step)
+    ? { ...about, state: "done", detail: "You marked this ready" }
+    : {
+        ...about,
+        state: "unknown",
+        detail:
+          "Entered in AMCAS. Mistakes here are the main reason it sends an application back.",
+      };
+}
+
+/** We can find gaps, but only the counselor can say the writing is good. */
+function activitiesCheck({
+  activities,
+  hoursDiffer,
+  stepsDone,
+}: ApplicationFacts): Check {
+  const label = "Activities";
+  const toDo = (detail: string): Check => ({ label, state: "todo", detail });
+
   const total = activities.length;
-  if (total === 0) return answer("todo", "None here yet");
+  if (total === 0) return toDo("None here yet");
   const unfinished = activities.filter(
     (activity) => activityProblems(activity).length > 0,
   ).length;
-  if (unfinished > 0) return answer("todo", `${unfinished} of ${total} to fix`);
+  if (unfinished > 0) return toDo(`${unfinished} of ${total} to fix`);
   // AMCAS asks for at least one as soon as there are two.
   if (total > 1 && !activities.some((entry) => entry.isMostMeaningful)) {
-    return answer("todo", "None marked as most meaningful");
+    return toDo("None marked as most meaningful");
   }
-  return answer("done", `${countOf(total, "activity", "activities")}, no gaps`);
+
+  const step = "ACTIVITIES";
+  if (stepsDone.includes(step)) {
+    return { label, step, state: "done", detail: "You marked this ready" };
+  }
+  if (hoursDiffer) {
+    return { ...toDo("Hours don't match the profile"), step };
+  }
+  const detail = `${countOf(total, "activity", "activities")}, no gaps found`;
+  return { label, step, state: "unknown", detail };
 }
 
 /** Tasks give a hint, but only the counselor can say it's finished. */

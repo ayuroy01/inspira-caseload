@@ -1,5 +1,6 @@
 import "server-only";
 import { z } from "zod";
+import { Prisma } from "@/generated/prisma/client";
 
 /** A problem worth telling the visitor about, in words they can use. */
 export class ApiError extends Error {
@@ -52,13 +53,22 @@ function errorResponse(error: unknown): Response {
     const message = error.issues[0]?.message ?? "Check what you entered.";
     return reply(400, "invalid_input", message);
   }
+  if (error instanceof Prisma.PrismaClientKnownRequestError) {
+    // Somebody else removed the record, or added the same one, just now.
+    if (["P2003", "P2025"].includes(error.code)) {
+      return reply(404, "not_found", "That no longer exists.");
+    }
+    if (error.code === "P2002") {
+      return reply(409, "conflict", "That's already there. Reload the page.");
+    }
+  }
   // Details stay in the server log.
   console.error(error);
   return reply(500, "server_error", "Something went wrong. Please try again.");
 }
 
-/** Room for the longest draft with its feedback. */
-const MAX_BODY_BYTES = 40_000;
+/** Room for a long draft and the ones before it. */
+const MAX_BODY_BYTES = 100_000;
 
 /** Reads a small JSON body and checks it against a schema. */
 export async function readBody<Schema extends z.ZodType>(
