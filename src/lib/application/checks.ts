@@ -6,9 +6,10 @@ import type {
   TaskKind,
 } from "@/generated/prisma/enums";
 import type { FactField, ResolvedFact } from "@/lib/facts/types";
-import { ACTIVITY_LABELS, ESSAY_STATUS_LABELS } from "@/lib/labels";
+import { ESSAY_STATUS_LABELS } from "@/lib/labels";
+import type { Activity } from "@/lib/requests";
 import { countOf, listOf } from "@/lib/words";
-import { AMCAS } from "./amcas";
+import { AMCAS, mayHaveHoursToCome, mayHaveNoHours } from "./amcas";
 
 export type EssayDraft = {
   title: string;
@@ -18,14 +19,10 @@ export type EssayDraft = {
   deadlineId: string | null;
 };
 
-export type ActivityEntry = {
-  kind: ActivityKind;
-  title: string;
-  hours: number | null;
-  description: string;
-  isMostMeaningful: boolean;
-  meaning: string;
-};
+export type ActivityEntry = Omit<
+  Activity,
+  "feedback" | "receivedOn" | "nextDue"
+>;
 
 /** Unknown means nobody has said, which is not the same as done. */
 export type Check = {
@@ -40,7 +37,7 @@ export type ApplicationFacts = {
   stage: Stage;
   personalEssay: EssayDraft | null;
   schoolEssays: EssayDraft[];
-  activities: ActivityEntry[];
+  activities: (ActivityEntry & { isWaiting: boolean })[];
   /** The activities don't add up to the hours on the profile. */
   hoursDiffer: boolean;
   tasks: {
@@ -48,9 +45,11 @@ export type ApplicationFacts = {
     title: string;
     isDone: boolean;
     deadlineId: string | null;
+    essayId: string | null;
   }[];
   stepsDone: ApplicationStep[];
   mcatScore: ResolvedFact;
+  mcatDate: ResolvedFact;
   schoolCount: number;
 };
 
@@ -79,14 +78,25 @@ export function essayStatusLabel(essay: EssayDraft | null): string {
 export function activityProblems(activity: ActivityEntry): string[] {
   const { kind, hours, description, isMostMeaningful, meaning } = activity;
   const problems: string[] = [];
-  // Winning something takes no hours, and AMCAS doesn't ask for them.
-  if (hours === null && kind !== "AWARD") problems.push("No hours yet.");
   if (!description) problems.push("No description yet.");
+  if (hours === null && !mayHaveNoHours(kind)) problems.push("No hours yet.");
+  const missing = [
+    !activity.dates && "dates",
+    !activity.organization && "an organization",
+    !activity.contact && "a contact",
+  ].filter((part) => part !== false);
+  if (missing.length > 0) problems.push(`AMCAS also needs ${listOf(missing)}.`);
+  if (activity.hoursToCome && !mayHaveHoursToCome(kind)) {
+    problems.push("AMCAS doesn't take hours still to come for this type.");
+  }
   const over = charactersOver(description, AMCAS.activityDescription);
   if (over > 0) {
     problems.push(`Description is ${countOf(over, "character")} too long.`);
   }
   if (isMostMeaningful) {
+    if (hours === 0 && activity.hoursToCome) {
+      problems.push("One that hasn't started can't be most meaningful.");
+    }
     if (!meaning) problems.push("Doesn't say why it mattered most.");
     const extra = charactersOver(meaning, AMCAS.mostMeaningfulReason);
     if (extra > 0) {
@@ -101,11 +111,30 @@ export function activityProblems(activity: ActivityEntry): string[] {
 /** Hours this close to the student's record count as the same. */
 const HOURS_TOLERANCE = 0.1;
 
-const HOURS_ON_FILE = [
-  ["CLINICAL", "CLINICAL_HOURS"],
-  ["RESEARCH", "RESEARCH_HOURS"],
-  ["VOLUNTEERING", "VOLUNTEER_HOURS"],
-] as const satisfies [ActivityKind, FactField][];
+/**
+ * Which types count towards the hours on a student's profile. Volunteering
+ * with patients can be on either line, so it's allowed on both.
+ */
+const HOURS_ON_FILE: {
+  name: string;
+  field: FactField;
+  kinds: ActivityKind[];
+  either?: ActivityKind;
+}[] = [
+  {
+    name: "Clinical",
+    field: "CLINICAL_HOURS",
+    kinds: ["PAID_CLINICAL", "SHADOWING"],
+    either: "VOLUNTEER_CLINICAL",
+  },
+  { name: "Research", field: "RESEARCH_HOURS", kinds: ["RESEARCH"] },
+  {
+    name: "Volunteering",
+    field: "VOLUNTEER_HOURS",
+    kinds: ["VOLUNTEER_OTHER", "HEALTH_ADVOCACY"],
+    either: "VOLUNTEER_CLINICAL",
+  },
+];
 
 /** Where the activities don't add up to the hours on the student's record. */
 export function hoursToCheck(
@@ -113,25 +142,54 @@ export function hoursToCheck(
   facts: Record<FactField, ResolvedFact>,
 ): string[] {
   if (activities.length === 0) return [];
-  return HOURS_ON_FILE.flatMap(([kind, field]) => {
+  return HOURS_ON_FILE.flatMap(({ name, field, kinds, either }) => {
     const fact = facts[field];
     if (fact.state !== "known" || typeof fact.reading.value !== "number") {
       return [];
     }
     const onFile = fact.reading.value;
-    const name = ACTIVITY_LABELS[kind];
-    const listed = activities.filter((activity) => activity.kind === kind);
-    if (listed.length === 0) {
+    const certain = activities.filter(({ kind }) => kinds.includes(kind));
+    const possible = activities.filter(({ kind }) => kind === either);
+    if (certain.length + possible.length === 0) {
       return onFile > 0
         ? [`${name}: ${hoursOf(onFile)} on file, none listed here.`]
         : [];
     }
     // An entry without hours already says so.
-    if (listed.some(({ hours }) => hours === null)) return [];
-    const here = listed.reduce((sum, { hours }) => sum + (hours ?? 0), 0);
-    return Math.abs(here - onFile) > onFile * HOURS_TOLERANCE
-      ? [`${name}: ${hoursOf(here)} here, ${hoursOf(onFile)} on file.`]
-      : [];
+    if ([...certain, ...possible].some(({ hours }) => hours === null)) {
+      return [];
+    }
+    const least = totalHours(certain);
+    const most = least + totalHours(possible);
+    const slack = onFile * HOURS_TOLERANCE;
+    if (onFile >= least - slack && onFile <= most + slack) return [];
+    const here = onFile > most ? most : least;
+    return [`${name}: ${hoursOf(here)} here, ${hoursOf(onFile)} on file.`];
+  });
+}
+
+const totalHours = (activities: ActivityEntry[]) =>
+  activities.reduce((sum, { hours }) => sum + (hours ?? 0), 0);
+
+/** The sides of a student's experience, and the types that show each. */
+const SIDES: { name: string; kinds: ActivityKind[] }[] = [
+  { name: "Clinical", kinds: ["PAID_CLINICAL", "SHADOWING"] },
+  {
+    name: "Volunteering",
+    kinds: ["VOLUNTEER_CLINICAL", "VOLUNTEER_OTHER", "HEALTH_ADVOCACY"],
+  },
+  { name: "Research", kinds: ["RESEARCH", "PRESENTATION", "PUBLICATION"] },
+  { name: "Leading and teaching", kinds: ["LEADERSHIP", "TEACHING"] },
+];
+
+/** How a student's activities spread out, so an empty side stands out. */
+export function spreadOf(activities: ActivityEntry[]) {
+  return SIDES.map(({ name, kinds }) => {
+    const listed = activities.filter(({ kind }) => kinds.includes(kind));
+    if (listed.length === 0) return { name, isEmpty: true, detail: "None yet" };
+    const hours = totalHours(listed);
+    const detail = hours > 0 ? hoursOf(hours) : "Listed, no hours yet";
+    return { name, isEmpty: false, detail };
   });
 }
 
@@ -170,7 +228,7 @@ export function applicationChecks(facts: ApplicationFacts): {
     canFollow: [
       stepCheck("Letters", "LETTERS", facts),
       stepCheck("Official transcripts", "TRANSCRIPT", facts),
-      mcatCheck(facts.mcatScore),
+      mcatCheck(facts),
     ],
   };
 }
@@ -180,9 +238,11 @@ function schoolEssayChecks({ schoolEssays, tasks }: ApplicationFacts): Check[] {
   // those say more than the task does.
   const covered = new Set(schoolEssays.map((essay) => essay.deadlineId));
   const onlyTasks = tasks.filter(
-    ({ kind, isDone, deadlineId }) =>
+    ({ kind, isDone, deadlineId, essayId }) =>
       kind === "SECONDARY_ESSAY" &&
       !isDone &&
+      // It asks for the next draft of an essay that's already here.
+      essayId === null &&
       (deadlineId === null || !covered.has(deadlineId)),
   );
   return [
@@ -205,14 +265,17 @@ function essayCheck(label: string, essay: EssayDraft | null): Check {
 
 /** Typed into AMCAS itself, so all we can do here is not forget it. */
 function courseworkCheck({ stepsDone }: ApplicationFacts): Check {
-  const about = { label: "Coursework", step: "COURSEWORK" } as const;
+  const about = {
+    label: "Colleges and coursework",
+    step: "COURSEWORK",
+  } as const;
   return stepsDone.includes(about.step)
     ? { ...about, state: "done", detail: "You marked this ready" }
     : {
         ...about,
         state: "unknown",
         detail:
-          "Entered in AMCAS. Mistakes here are the main reason it sends an application back.",
+          "Every college and course, entered in AMCAS. Mistakes here are the main reason it sends an application back.",
       };
 }
 
@@ -227,6 +290,8 @@ function activitiesCheck({
 
   const total = activities.length;
   if (total === 0) return toDo("None here yet");
+  const toRead = activities.filter(({ isWaiting }) => isWaiting).length;
+  if (toRead > 0) return toDo(`${toRead} of ${total} for you to read`);
   const unfinished = activities.filter(
     (activity) => activityProblems(activity).length > 0,
   ).length;
@@ -292,16 +357,22 @@ function schoolListCheck({
   return { label, step, state: isOwed ? "todo" : "unknown", detail };
 }
 
-function mcatCheck(score: ResolvedFact): Check {
+function mcatCheck({ mcatScore, mcatDate }: ApplicationFacts): Check {
   const label = "MCAT score";
-  switch (score.state) {
+  const toDo = (detail: string): Check => ({ label, state: "todo", detail });
+  switch (mcatScore.state) {
     case "known":
       return { label, state: "done", detail: "On file" };
     case "conflict":
-      return { label, state: "todo", detail: "Two sources disagree" };
+      return toDo("Two sources disagree");
     case "unreadable":
-      return { label, state: "todo", detail: "Not clear enough to use" };
+      return toDo("Not clear enough to use");
     case "missing":
-      return { label, state: "todo", detail: "Not on file" };
+      // Page 61 of the guide. Schools only wait for a score they know about.
+      return toDo(
+        mcatDate.state === "known"
+          ? "Not on file. List the test date in AMCAS, so schools know to wait."
+          : "Not on file, and no test date",
+      );
   }
 }

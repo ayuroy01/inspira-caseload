@@ -4,6 +4,7 @@ import {
   applicationChecks,
   essayStatusLabel,
   hoursToCheck,
+  spreadOf,
   type ActivityEntry,
   type ApplicationFacts,
   type EssayDraft,
@@ -13,13 +14,21 @@ import { DEMO_APPLICATIONS } from "@/server/demo/applications";
 import { student } from "../helpers/student";
 
 const activity = (changes: Partial<ActivityEntry> = {}): ActivityEntry => ({
-  kind: "CLINICAL",
-  title: "Clinic volunteer",
+  kind: "PAID_CLINICAL",
+  title: "Clinic assistant",
+  dates: "Sep 2025 to now",
+  organization: "County clinic",
+  contact: "A. Lee, 555-0100",
   hours: 120,
+  hoursToCome: null,
   description: "Checked patients in.",
   isMostMeaningful: false,
   meaning: "",
   ...changes,
+});
+const read = (changes: Partial<ActivityEntry> = {}) => ({
+  ...activity(changes),
+  isWaiting: false,
 });
 const essay = (changes: Partial<EssayDraft> = {}): EssayDraft => ({
   title: "Why this school",
@@ -38,6 +47,7 @@ const facts = (changes: Partial<ApplicationFacts> = {}): ApplicationFacts => ({
   tasks: [],
   stepsDone: [],
   mcatScore: { state: "missing" },
+  mcatDate: { state: "missing" },
   schoolCount: 0,
   ...changes,
 });
@@ -54,6 +64,7 @@ const task = (
   title: "Ask two professors",
   isDone: false,
   deadlineId: null,
+  essayId: null,
   ...changes,
 });
 
@@ -76,10 +87,33 @@ describe("activities", () => {
     expect(activityProblems(activity({ hours: null }))).toEqual([
       "No hours yet.",
     ]);
-    // An award takes none.
-    expect(activityProblems(activity({ kind: "AWARD", hours: null }))).toEqual(
-      [],
-    );
+    // The guide allows none for these two.
+    for (const kind of ["HONOR", "PUBLICATION"] as const) {
+      expect(activityProblems(activity({ kind, hours: null }))).toEqual([]);
+    }
+  });
+
+  it("asks for everything else AMCAS wants, in one line", () => {
+    const bare = { dates: "", organization: "", contact: "" };
+    expect(activityProblems(activity(bare))).toEqual([
+      "AMCAS also needs dates, an organization and a contact.",
+    ]);
+    expect(activityProblems(activity({ contact: "" }))).toEqual([
+      "AMCAS also needs a contact.",
+    ]);
+  });
+
+  it("knows where hours still to come aren't allowed", () => {
+    const planned = { hours: 0, hoursToCome: 50 };
+    expect(activityProblems(activity(planned))).toEqual([]);
+    expect(
+      activityProblems(activity({ ...planned, kind: "CONFERENCE" })),
+    ).toEqual(["AMCAS doesn't take hours still to come for this type."]);
+    expect(
+      activityProblems(
+        activity({ ...planned, isMostMeaningful: true, meaning: "Joy." }),
+      ),
+    ).toEqual(["One that hasn't started can't be most meaningful."]);
   });
 
   it("asks why only for the most meaningful ones", () => {
@@ -128,6 +162,39 @@ describe("hours", () => {
     expect(listed(500, null)).toEqual([]);
   });
 
+  it("lets volunteering with patients count on either line", () => {
+    const { facts: both } = student({
+      facts: [
+        ["CLINICAL_HOURS", "300"],
+        ["VOLUNTEER_HOURS", "100"],
+      ],
+    });
+    const paid = activity({ hours: 300 });
+    const volunteering = activity({ kind: "VOLUNTEER_CLINICAL", hours: 100 });
+    expect(hoursToCheck([paid, volunteering], both)).toEqual([]);
+    expect(hoursToCheck([paid, { ...volunteering, hours: 300 }], both)).toEqual(
+      [],
+    );
+    // Too few, even if all of it counts here.
+    expect(
+      hoursToCheck([activity({ hours: 100 }), volunteering], both),
+    ).toEqual(["Clinical: 200 hours here, 300 hours on file."]);
+  });
+
+  it("shows which side of the experience is thin", () => {
+    const spread = spreadOf([
+      activity({ hours: 1100 }),
+      activity({ kind: "SHADOWING", hours: 50 }),
+      activity({ kind: "RESEARCH", hours: null }),
+    ]);
+    expect(spread).toEqual([
+      { name: "Clinical", isEmpty: false, detail: "1,150 hours" },
+      { name: "Volunteering", isEmpty: true, detail: "None yet" },
+      { name: "Research", isEmpty: false, detail: "Listed, no hours yet" },
+      { name: "Leading and teaching", isEmpty: true, detail: "None yet" },
+    ]);
+  });
+
   it("notices hours that no activity explains", () => {
     const research = [activity({ kind: "RESEARCH" })];
     expect(hoursToCheck(research, clinical)).toEqual([
@@ -151,7 +218,7 @@ describe("ready to submit", () => {
   it("never calls something done just because nobody mentioned it", () => {
     const { needed, canFollow } = applicationChecks(facts());
     expect(needed.map(({ label, state }) => [label, state])).toEqual([
-      ["Coursework", "unknown"],
+      ["Colleges and coursework", "unknown"],
       ["Activities", "todo"],
       ["School list", "todo"],
       ["Personal essay", "todo"],
@@ -164,10 +231,10 @@ describe("ready to submit", () => {
   });
 
   it("needs a most meaningful activity once there are two", () => {
-    expect(check("Activities", { activities: [activity()] })?.state).toBe(
+    expect(check("Activities", { activities: [read()] })?.state).toBe(
       "unknown",
     );
-    const two = [activity(), activity()];
+    const two = [read(), read()];
     expect(check("Activities", { activities: two })).toMatchObject({
       state: "todo",
       detail: "None marked as most meaningful",
@@ -175,7 +242,7 @@ describe("ready to submit", () => {
   });
 
   it("only the counselor can say the activities are good enough", () => {
-    const listed = { activities: [activity()] };
+    const listed = { activities: [read()] };
     expect(check("Activities", listed)).toMatchObject({
       state: "unknown",
       detail: "1 activity, no gaps found",
@@ -190,15 +257,36 @@ describe("ready to submit", () => {
     expect(
       check("Activities", { ...listed, hoursDiffer: true, stepsDone })?.state,
     ).toBe("done");
-    const activities = [activity({ description: "" })];
+    const activities = [read({ description: "" })];
     expect(check("Activities", { activities, stepsDone })?.state).toBe("todo");
   });
 
-  it("doesn't let coursework be forgotten, because we can't see it", () => {
-    expect(check("Coursework", {})?.state).toBe("unknown");
-    expect(check("Coursework", { stepsDone: ["COURSEWORK"] })?.state).toBe(
-      "done",
+  it("puts reading what came in before anything else", () => {
+    const activities = [read({ description: "" }), read()];
+    activities[1]!.isWaiting = true;
+    const stepsDone = ["ACTIVITIES" as const];
+    expect(check("Activities", { activities, stepsDone })).toMatchObject({
+      state: "todo",
+      detail: "1 of 2 for you to read",
+    });
+  });
+
+  it("asks for the MCAT date when there's no score yet", () => {
+    expect(check("MCAT score", {})?.detail).toBe(
+      "Not on file, and no test date",
     );
+    const { facts: planned } = student({
+      facts: [["MCAT_DATE", "2027-03-20"]],
+    });
+    expect(
+      check("MCAT score", { mcatDate: planned.MCAT_DATE })?.detail,
+    ).toContain("List the test date in AMCAS");
+  });
+
+  it("doesn't let coursework be forgotten, because we can't see it", () => {
+    const label = "Colleges and coursework";
+    expect(check(label, {})?.state).toBe("unknown");
+    expect(check(label, { stepsDone: ["COURSEWORK"] })?.state).toBe("done");
   });
 
   it("only the counselor can say the letters are ready", () => {
@@ -252,6 +340,11 @@ describe("after submitting", () => {
       "Why this school",
       "Eastern Virginia essays",
     ]);
+    // It asks for the next draft of an essay that's listed anyway.
+    const next = task({ kind: "SECONDARY_ESSAY", essayId: "duke" });
+    expect(labels({ tasks: [next], schoolEssays: [essay()] })).toEqual([
+      "Why this school",
+    ]);
     // Its own essays are here now, and say more than the task does.
     expect(
       labels({ schoolEssays: [essay({ deadlineId: "eastern-virginia" })] }),
@@ -273,6 +366,18 @@ describe("demo applications", () => {
       if (!status || status === "DRAFTING") continue;
       expect(draft.length).toBeGreaterThan(3500);
       expect(draft.length).toBeLessThanOrEqual(5300);
+    }
+  });
+
+  it("keep the task that asks for a next draft beside its essay", () => {
+    const { tasks, essays } = buildDemoCaseload("2026-12-22");
+    const asking = tasks.filter(({ essayId }) => essayId);
+    expect(asking.length).toBeGreaterThan(0);
+    for (const { essayId, deadlineId } of asking) {
+      const about = essays.find(({ id }) => id === essayId);
+      // Left out means it's with the student.
+      expect(about?.status).toBeUndefined();
+      expect(about?.deadlineId).toBe(deadlineId);
     }
   });
 });

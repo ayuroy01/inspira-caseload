@@ -1,5 +1,4 @@
 import type {
-  ActivityKind,
   ApplicantType,
   EssayStatus,
   SchoolStatus,
@@ -44,16 +43,6 @@ export const SCHOOL_STATUS_LABELS: Record<SchoolStatus, string> = {
   APPLIED: "Applied",
   CONSIDERING: "Considering",
   REJECTED: "Not accepted",
-};
-
-export const ACTIVITY_LABELS: Record<ActivityKind, string> = {
-  CLINICAL: "Clinical",
-  RESEARCH: "Research",
-  VOLUNTEERING: "Volunteering",
-  LEADERSHIP: "Leadership",
-  WORK: "Work",
-  AWARD: "Award",
-  OTHER: "Something else",
 };
 
 export const ESSAY_STATUS_LABELS: Record<EssayStatus, string> = {

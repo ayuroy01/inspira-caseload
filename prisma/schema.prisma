@@ -104,15 +104,27 @@ enum EssayStatus {
   FINAL
 }
 
-// The kinds of experience a counselor asks about.
+// The 19 experience types in the 2027 AMCAS application, in its own order.
 enum ActivityKind {
-  CLINICAL
-  RESEARCH
-  VOLUNTEERING
+  ARTISTIC
+  HEALTH_ADVOCACY
+  VOLUNTEER_CLINICAL
+  VOLUNTEER_OTHER
+  CONFERENCE
+  EXTRACURRICULAR
+  HOBBY
+  HONOR
+  ATHLETICS
   LEADERSHIP
-  WORK
-  AWARD
+  MILITARY
   OTHER
+  PAID_CLINICAL
+  PAID_OTHER
+  SHADOWING
+  PRESENTATION
+  PUBLICATION
+  RESEARCH
+  TEACHING
 }
 
 // Parts of an application only a person can say are finished.
@@ -191,6 +203,9 @@ model Task {
   id          String    @id @default(cuid())
   studentId   String
   deadlineId  String?
+  // Set when it asks for the next version of one essay or activity.
+  essayId     String?
+  activityId  String?
   kind        TaskKind
   title       String
   dueOn       DateTime? @db.Date
@@ -201,9 +216,13 @@ model Task {
   student     Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
   // The deadline this work feeds into, if any.
   deadline    Deadline? @relation(fields: [deadlineId], references: [id], onDelete: SetNull)
+  essay       Essay?    @relation(fields: [essayId], references: [id], onDelete: SetNull)
+  activity    Activity? @relation(fields: [activityId], references: [id], onDelete: SetNull)
 
   @@index([studentId, completedAt])
   @@index([deadlineId])
+  @@index([essayId])
+  @@index([activityId])
 }
 
 // A date set by someone else: a school, the testing body, an interviewer.
@@ -279,6 +298,7 @@ model Essay {
   deadline   Deadline?   @relation(fields: [deadlineId], references: [id], onDelete: SetNull)
 
   earlierDrafts EarlierDraft[]
+  tasks         Task[]
 
   @@index([studentId])
   @@index([deadlineId])
@@ -303,14 +323,24 @@ model Activity {
   studentId        String
   kind             ActivityKind @default(OTHER)
   title            String
+  // In the student's words, since one activity can have several date ranges.
+  dates            String       @default("")
+  organization     String       @default("")
+  // Someone a school can ask whether it happened.
+  contact          String       @default("")
+  // Hours done so far. AMCAS wants the ones still to come on their own.
   hours            Int?
+  hoursToCome      Int?
   description      String       @default("")
   isMostMeaningful Boolean      @default(false)
   // Why it mattered. AMCAS only asks this for the most meaningful ones.
   meaning          String       @default("")
   // The counselor's comments on this entry.
   feedback         String       @default("")
+  // Set while it waits for the counselor to read it.
+  receivedOn       DateTime?    @db.Date
   student          Student      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  tasks            Task[]
 
   @@index([studentId])
 }
