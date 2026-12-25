@@ -1,6 +1,9 @@
 import type {
+  ActivityKind,
   ApplicantType,
+  ApplicationStep,
   DeadlineKind,
+  EssayStatus,
   FactField,
   FactSource,
   SchoolStatus,
@@ -34,6 +37,8 @@ export type DemoStudent = {
   goals?: string;
   values?: string;
   helpWanted?: string;
+  /** What the counselor has marked as finished. */
+  stepsDone?: ApplicationStep[];
   facts?: DemoFact[];
   deadlines?: DemoDeadline[];
   tasks?: DemoTask[];
@@ -73,4 +78,47 @@ export type DemoSession = {
   day: number;
   status?: SessionStatus;
   notes?: string;
+};
+
+export type DemoApplication = {
+  /** The one every school sees. */
+  personalEssay?: DemoEssay;
+  schoolEssays?: DemoSchoolEssay[];
+  activities?: DemoActivity[];
+};
+
+export type DemoEssay = {
+  status?: EssayStatus;
+  draft?: string;
+  feedback?: string;
+  /** The day a draft arrived that the counselor still has to read. */
+  receivedDay?: number;
+  /** Oldest first. */
+  earlierDrafts?: { draft: string; feedback: string }[];
+  /** The day the student should send the next draft. */
+  nextDueDay?: number;
+};
+
+export type DemoSchoolEssay = DemoEssay & {
+  title: string;
+  maxLength: number | null;
+  /** Which of the student's deadlines it's for, by its title. */
+  deadline?: string;
+};
+
+export type DemoActivity = {
+  kind: ActivityKind;
+  title: string;
+  /** Months from today it began and ended. No end means it's still going. */
+  months?: [from: number, to?: number];
+  organization?: string;
+  contact?: string;
+  hours?: number;
+  hoursToCome?: number;
+  description?: string;
+  /** Filled in means it's one of the most meaningful. */
+  meaning?: string;
+  feedback?: string;
+  /** The day it arrived, while the counselor still has to read it. */
+  receivedDay?: number;
 };

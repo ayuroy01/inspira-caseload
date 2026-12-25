@@ -45,10 +45,17 @@ test("the full list shows each student's next deadline and tasks", async ({
   await page.goto("/students?search=hannah");
   if (isWide(page)) {
     const row = page.getByRole("row", { name: /Hannah Lindqvist/ });
-    await expect(row.getByRole("cell").nth(3)).toHaveText("2");
+    await expect(row.getByRole("cell").nth(3)).toHaveText("3");
   } else {
-    await expect(main).toContainText("2 tasks owed");
+    await expect(main).toContainText("3 tasks owed");
   }
+});
+
+test("the full list says how far each application is", async ({ page }) => {
+  await page.goto("/students?search=grace");
+  await expect(
+    page.getByText("1 of 4 parts ready").filter({ visible: true }),
+  ).toHaveCount(1);
 });
 
 test("clicking anywhere on a student's line opens them", async ({ page }) => {

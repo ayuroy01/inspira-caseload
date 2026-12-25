@@ -98,6 +98,11 @@
       width: 28rem;
       border-radius: 1.25rem;
     }
+
+    /* Room to read a page of writing, with the comments beside it. */
+    .sheet-wide {
+      width: min(72rem, 94vw);
+    }
   }
 }
 

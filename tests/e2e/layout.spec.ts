@@ -6,6 +6,7 @@ const PAGES = [
   ["This week", "/"],
   ["All students", "/students"],
   ["a student", "/students/mei-ling-zhao"],
+  ["an application", "/students/grace-oyelaran/application"],
   ["a missing page", "/nowhere"],
 ] as const;
 
@@ -40,6 +41,17 @@ test.describe("list and panel", () => {
     await expect(panel(page, "Sofia Marchetti")).toHaveCount(0);
   });
 
+  test("fixing one reason keeps the student on screen", async ({ page }) => {
+    // She has more than one reason, so she only moves down the list.
+    const hannah = panel(page, "Hannah Lindqvist");
+    await hannah.getByRole("button", { name: "Add a task" }).click();
+    const sheet = page.getByRole("dialog");
+    await sheet.getByRole("textbox").first().fill("Call the school");
+    await sheet.getByRole("button", { name: "Add it" }).click();
+    await expect(page.getByRole("status")).toContainText("Task added");
+    await expect(hannah).toBeVisible();
+  });
+
   test("only one button is filled", async ({ page }) => {
     await expect(needsYouNow(page)).toBeVisible();
     const filled = await page
@@ -55,7 +67,7 @@ test.describe("list and panel", () => {
           )
           .map((element) => element.textContent),
       );
-    expect(filled).toEqual(["See what's missing"]);
+    expect(filled).toEqual(["Read the draft"]);
   });
 
   test("an open sheet stays when the screen gets narrow", async ({ page }) => {
@@ -122,6 +134,74 @@ test.describe("in dark mode", () => {
     const { violations } = await new AxeBuilder({ page }).analyze();
     expect(violations).toEqual([]);
   });
+});
+
+test("the full list never splits an ordinary word", async ({ page }) => {
+  test.skip(!isWide(page), "Phones show cards.");
+  for (const width of [1024, 1280, 1440, 1536, 1728, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/students");
+    const split = await page.getByRole("table").evaluate((table) => {
+      const texts = document.createTreeWalker(table, NodeFilter.SHOW_TEXT);
+      const range = document.createRange();
+      const found: string[] = [];
+      while (texts.nextNode()) {
+        const node = texts.currentNode as Text;
+        for (const { 0: word, index } of node.data.matchAll(/[\w,.]+/g)) {
+          range.setStart(node, index);
+          range.setEnd(node, index + word.length);
+          const tops = [...range.getClientRects()].map(({ top }) => top);
+          if (new Set(tops).size > 1) found.push(word);
+        }
+      }
+      return found;
+    });
+    expect(split, `at ${width}px`).toEqual([]);
+  }
+});
+
+test("a very long word never pushes a page sideways", async ({ page }) => {
+  const post = (path: string, data: object) =>
+    page.request.post(`/api/students/${path}`, { data });
+  const word = "x".repeat(120);
+  // Late, so it's the first thing the card says about him.
+  const task = await post("liam-osullivan/tasks", { title: word, dueOn: null });
+  const { data } = (await task.json()) as { data: { id: string } };
+  await page.request.patch(`/api/tasks/${data.id}`, {
+    data: { dueOn: "2020-01-01" },
+  });
+  await post("liam-osullivan/activities", {
+    kind: "OTHER",
+    title: word,
+    dates: word,
+    organization: word,
+    contact: word,
+    hours: 1,
+    hoursToCome: null,
+    description: word,
+    isMostMeaningful: false,
+    meaning: "",
+    feedback: word,
+    receivedOn: null,
+    nextDue: null,
+    reopen: null,
+  });
+  for (const path of [
+    "/",
+    "/students?search=liam",
+    "/students/liam-osullivan",
+    "/students/liam-osullivan/application",
+  ]) {
+    await page.goto(path);
+    await expect(page.getByText(word).first()).toBeAttached();
+    for (const width of WIDTHS) {
+      await page.setViewportSize({ width, height: 900 });
+      const needed = await page.evaluate(
+        () => document.documentElement.scrollWidth,
+      );
+      expect(needed, `${path} at ${width}px`).toBeLessThanOrEqual(width);
+    }
+  }
 });
 
 for (const [name, path] of PAGES) {

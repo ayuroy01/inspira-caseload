@@ -1,6 +1,6 @@
 import "server-only";
 import type { PrismaClient } from "@/generated/prisma/client";
-import { COUNSELOR_TIME_ZONE } from "@/lib/config";
+import { COUNSELOR_TIME_ZONE, MAX_DAYS_AHEAD } from "@/lib/config";
 import {
   addDays,
   fromIsoDate,
@@ -10,22 +10,14 @@ import {
   type IsoDate,
 } from "@/lib/dates";
 import { prioritize, urgentKeys } from "@/lib/priority/prioritize";
-import type {
-  AddTask,
-  BookSession,
-  SaveReview,
-  UpdateSession,
-  UpdateTask,
-} from "@/lib/requests";
-import { ApiError, notFound } from "@/server/api";
+import type { BookSession, SaveReview, UpdateSession } from "@/lib/requests";
+import { notFound } from "@/server/api";
+import { invalid, oneAtATime } from "./one-at-a-time";
 import { snapshotInclude, toSnapshot } from "./snapshot";
 
-const MAX_DAYS_AHEAD = 365;
 const MAX_UPCOMING_SESSIONS = 20;
-const MAX_OPEN_TASKS = 30;
-
-const invalid = (message: string) =>
-  new ApiError(400, "invalid_input", message);
+/** Past ones count too, or a list could grow without end. */
+const MAX_SESSIONS = 200;
 
 export async function bookSession(
   db: PrismaClient,
@@ -38,16 +30,18 @@ export async function bookSession(
   if (day > addDays(toIsoDate(now), MAX_DAYS_AHEAD)) {
     throw invalid("Choose a date within the next year.");
   }
-  await requireStudent(db, studentId);
-  const upcoming = await db.session.count({
-    where: { studentId, status: "SCHEDULED", startsAt: { gt: now } },
-  });
-  if (upcoming >= MAX_UPCOMING_SESSIONS) {
-    throw invalid("This student already has plenty of sessions booked.");
-  }
-  return db.session.create({
-    data: { studentId, kind, startsAt },
-    select: { id: true },
+  return oneAtATime(db, studentId, async (tx) => {
+    const upcoming = await tx.session.count({
+      where: { studentId, status: "SCHEDULED", startsAt: { gt: now } },
+    });
+    const all = await tx.session.count({ where: { studentId } });
+    if (upcoming >= MAX_UPCOMING_SESSIONS || all >= MAX_SESSIONS) {
+      throw invalid("This student already has plenty of sessions booked.");
+    }
+    return tx.session.create({
+      data: { studentId, kind, startsAt },
+      select: { id: true },
+    });
   });
 }
 
@@ -77,56 +71,6 @@ export async function updateSession(
     where: { id: sessionId },
     data: { status, notes: notes === undefined ? undefined : notes || null },
   });
-}
-
-export async function addTask(
-  db: PrismaClient,
-  studentId: string,
-  { title, dueOn }: AddTask,
-  today: IsoDate,
-) {
-  if (dueOn && dueOn < today) throw invalid("Choose today or a later day.");
-  if (dueOn && dueOn > addDays(today, MAX_DAYS_AHEAD)) {
-    throw invalid("Choose a date within the next year.");
-  }
-  await requireStudent(db, studentId);
-  const open = await db.task.count({ where: { studentId, completedAt: null } });
-  if (open >= MAX_OPEN_TASKS) {
-    throw invalid("This student already has plenty of tasks.");
-  }
-  return db.task.create({
-    data: {
-      studentId,
-      kind: "OTHER",
-      title,
-      dueOn: dueOn && fromIsoDate(dueOn),
-    },
-    select: { id: true },
-  });
-}
-
-/** Takes back an open task. Finished ones are history and stay. */
-export async function removeTask(db: PrismaClient, taskId: string) {
-  const { count } = await db.task.deleteMany({
-    where: { id: taskId, completedAt: null },
-  });
-  if (count === 0) throw notFound("task");
-}
-
-export async function updateTask(
-  db: PrismaClient,
-  taskId: string,
-  { isDone, dueOn }: UpdateTask,
-  now = new Date(),
-) {
-  const { count } = await db.task.updateMany({
-    where: { id: taskId },
-    data: {
-      completedAt: isDone === undefined ? undefined : isDone ? now : null,
-      dueOn: dueOn ? fromIsoDate(dueOn) : dueOn,
-    },
-  });
-  if (count === 0) throw notFound("task");
 }
 
 export async function setDeadlineDone(
@@ -161,14 +105,14 @@ export async function saveReview(
   });
   if (!row) throw notFound("student");
 
-  const { flags, group } = prioritize(toSnapshot(row, today), today);
+  const { flags, group, isSnoozed } = prioritize(toSnapshot(row, today), today);
   const previous = row.reviews[0];
   const snooze =
     snoozedUntil === undefined
-      ? // Keep a snooze that started in an earlier week.
-        {
-          snoozedUntil: previous?.snoozedUntil,
-          seenFlags: previous?.seenFlags ?? [],
+      ? {
+          // Keeps a snooze that's still running. One that ended is over.
+          snoozedUntil: isSnoozed ? previous?.snoozedUntil : null,
+          seenFlags: isSnoozed ? previous?.seenFlags : [],
         }
       : {
           snoozedUntil: snoozedUntil && fromIsoDate(snoozedUntil),
@@ -215,12 +159,4 @@ export async function setFactConfirmed(
       data: { confirmedOn: isConfirmed ? fromIsoDate(today) : null },
     }),
   ]);
-}
-
-async function requireStudent(db: PrismaClient, id: string) {
-  const found = await db.student.findUnique({
-    where: { id },
-    select: { id: true },
-  });
-  if (!found) throw notFound("student");
 }

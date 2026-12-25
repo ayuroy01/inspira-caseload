@@ -1,8 +1,10 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { addDays, mondayOf } from "@/lib/dates";
 import { countOf, shortDate } from "@/lib/words";
 import type { CaseloadEntry } from "@/server/caseload/caseload";
 import { Section } from "./section";
+import { applicationHref } from "./step-href";
 import { StudentRow } from "./student-row";
 import { WeekColumns } from "./week-columns";
 
@@ -15,8 +17,8 @@ export function WeekReview({
 }) {
   const snoozed = caseload.filter((student) => student.snoozedUntil);
   const awake = caseload.filter((student) => !student.snoozedUntil);
-  const reviewed = awake.filter((student) => student.review);
-  const waiting = awake.filter((student) => !student.review);
+  const reviewed = awake.filter((student) => student.isReviewed);
+  const waiting = awake.filter((student) => !student.isReviewed);
   const inGroup = (group: CaseloadEntry["group"]) =>
     waiting.filter((student) => student.group === group);
   const [now, soon, onTrack] = [
@@ -39,6 +41,9 @@ export function WeekReview({
           <p className="mt-2 text-lg">
             <Headline now={now} />
           </p>
+          <DraftsToRead
+            students={caseload.filter(({ draftsToRead }) => draftsToRead > 0)}
+          />
           <Progress done={reviewed.length + snoozed.length} left={now.length} />
         </div>
 
@@ -85,7 +90,7 @@ export function WeekReview({
                   key={student.id}
                   student={student}
                   detail={`Back on ${shortDate(student.snoozedUntil ?? today, today)}`}
-                  canPutBack={student.review !== null}
+                  canPutBack={student.isReviewed}
                 />
               ))}
             </Rows>
@@ -119,6 +124,29 @@ function Headline({ now }: { now: CaseloadEntry[] }) {
   const first = now[0];
   if (!first) return "You're caught up. Everyone urgent has been reviewed.";
   return `${countOf(now.length, "student needs", "students need")} you now. Start with ${first.firstName}.`;
+}
+
+/** The counselor's own homework, whichever group the student is in. */
+function DraftsToRead({ students }: { students: CaseloadEntry[] }) {
+  if (students.length === 0) return null;
+  const count = students.reduce(
+    (sum, { draftsToRead }) => sum + draftsToRead,
+    0,
+  );
+  return (
+    <p className="flex flex-wrap items-center gap-x-3">
+      {countOf(count, "draft")} to read:
+      {students.map(({ id, name, readFirst }) => (
+        <Link
+          key={id}
+          href={applicationHref(id, readFirst)}
+          className="inline-flex min-h-11 items-center font-medium text-brand underline underline-offset-4 lg:min-h-8"
+        >
+          {name}
+        </Link>
+      ))}
+    </p>
+  );
 }
 
 function Progress({ done, left }: { done: number; left: number }) {

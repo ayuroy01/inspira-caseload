@@ -4,6 +4,7 @@ import { listStudentsSchema } from "@/lib/requests";
 import { getCaseload } from "@/server/caseload/caseload";
 import { counselorToday } from "@/server/caseload/clock";
 import { listStudents } from "@/server/caseload/list-students";
+import { readinessOf } from "@/server/caseload/readiness";
 import { getDb } from "@/server/db";
 
 export const dynamic = "force-dynamic";
@@ -27,9 +28,12 @@ export default async function AllStudentsPage({
     pageSize: one("pageSize"),
   });
   const today = counselorToday();
+  const result = listStudents(await getCaseload(getDb(), today), query);
+  const ids = result.students.map(({ id }) => id);
   return (
     <StudentList
-      result={listStudents(await getCaseload(getDb(), today), query)}
+      result={result}
+      readiness={await readinessOf(getDb(), ids, today)}
       query={query}
       today={today}
     />

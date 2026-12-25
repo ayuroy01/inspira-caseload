@@ -48,7 +48,7 @@ function isSnoozed(
 export function urgentKeys(flags: Flag[], group: Group): string[] {
   const keys = flags
     .filter((flag) => flag.level === "now")
-    .map((flag) => flag.key);
+    .flatMap((flag) => flag.keys);
   return group === "now" && keys.length === 0 ? ["several"] : keys;
 }
 

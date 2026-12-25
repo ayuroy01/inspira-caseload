@@ -1,29 +1,27 @@
+"use client";
+
 import type { ComponentProps } from "react";
-
-const LOOKS = {
-  primary: "bg-brand text-on-brand hover:bg-brand-dark",
-  outline: "border border-brand bg-card text-brand hover:bg-brand-tint",
-  secondary: "border border-field bg-card text-ink hover:bg-page",
-  /** A version to pick between, when two sources disagree. */
-  choice: "border border-soon bg-card text-ink hover:bg-page",
-  quiet: "text-brand underline underline-offset-4 hover:text-brand-dark",
-} as const;
-
-export function buttonLook(look: keyof typeof LOOKS): string {
-  // At least 44px tall, so it's easy to hit with a thumb.
-  return `inline-flex min-h-11 items-center justify-center rounded-lg px-4 py-2 text-center text-base font-medium transition-colors disabled:opacity-60 ${LOOKS[look]}`;
-}
+import { buttonLook, type Look } from "./button-look";
 
 export function Button({
   look = "secondary",
   className = "",
   type = "button",
+  disabled = false,
+  onClick,
   ...rest
-}: ComponentProps<"button"> & { look?: keyof typeof LOOKS }) {
+}: ComponentProps<"button"> & { look?: Look }) {
   return (
     <button
       type={type}
       className={`${buttonLook(look)} ${className}`}
+      // Not the browser's own "disabled", which drops keyboard focus. Nobody
+      // should lose their place because something is being saved.
+      aria-disabled={disabled}
+      onClick={(event) => {
+        if (disabled) event.preventDefault();
+        else onClick?.(event);
+      }}
       {...rest}
     />
   );

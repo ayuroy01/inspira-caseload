@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { buttonLook } from "@/components/ui/button";
+import { buttonLook } from "@/components/ui/button-look";
 import type { ListStudents } from "@/lib/requests";
 import { countOf } from "@/lib/words";
 import type { listStudents } from "@/server/caseload/list-students";
@@ -9,10 +9,13 @@ import { StudentTable } from "./student-table";
 
 export function StudentList({
   result: { students, total, page, pageCount },
+  readiness,
   query,
   today,
 }: {
   result: ReturnType<typeof listStudents>;
+  /** How far each application is, by student id. */
+  readiness: Record<string, string>;
   query: ListStudents;
   today: string;
 }) {
@@ -41,10 +44,19 @@ export function StudentList({
         <>
           <ul className="mt-6 divide-y divide-line rounded-lg border border-line bg-card px-4 sm:px-5 lg:hidden">
             {students.map((student) => (
-              <StudentItem key={student.id} student={student} today={today} />
+              <StudentItem
+                key={student.id}
+                student={student}
+                readiness={readiness[student.id] ?? ""}
+                today={today}
+              />
             ))}
           </ul>
-          <StudentTable students={students} today={today} />
+          <StudentTable
+            students={students}
+            readiness={readiness}
+            today={today}
+          />
         </>
       )}
 

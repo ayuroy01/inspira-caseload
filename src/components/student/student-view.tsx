@@ -1,9 +1,11 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { buttonLook } from "@/components/ui/button";
+import { buttonLook } from "@/components/ui/button-look";
 import { Reasons } from "@/components/week/reasons";
+import { readySummary } from "@/lib/application/summary";
 import { AddTaskButton } from "@/components/week/add-task-button";
-import { TaskList } from "@/components/week/task-list";
+import { stepHref } from "@/components/week/step-href";
+import { DoneTasks, TaskList } from "@/components/week/task-list";
 import type { StudentDetail } from "@/server/caseload/student-detail";
 import { About } from "./about";
 import { BookButton } from "./book-button";
@@ -23,14 +25,14 @@ export function StudentView({
   const steps = flags.map((flag) => flag.nextStep);
   const booking = steps.find((step) => step.action === "book-session");
   // The most pressing reason decides which button stands out.
-  const bookFirst = steps[0]?.action !== "open-student";
-  const onThisPage = steps.find((step) => step.action === "open-student");
+  const bookFirst = !steps[0] || !stepHref(steps[0], student.id);
+  const toOpen = steps.find((step) => stepHref(step, student.id));
 
   const topBorder = TOP_BORDERS[student.priority.group];
 
   return (
     // Three columns from xl: who and why stays put while the rest scrolls.
-    <div className="break-words xl:grid xl:grid-cols-[22rem_minmax(0,1fr)_minmax(0,1fr)] xl:items-start xl:gap-6">
+    <div className="wrap-anywhere xl:grid xl:grid-cols-[22rem_minmax(0,1fr)_minmax(0,1fr)] xl:items-start xl:gap-6">
       <div className="xl:sticky xl:top-18 xl:-m-1 xl:max-h-[calc(100dvh-5rem)] xl:overflow-y-auto xl:p-1">
         <Link
           href="/"
@@ -57,13 +59,13 @@ export function StudentView({
               <p>Nothing right now.</p>
             )}
             <div className="mt-4 flex flex-wrap gap-2">
-              {onThisPage && (
-                <a
-                  href={`#${onThisPage.section}`}
+              {toOpen && (
+                <Link
+                  href={stepHref(toOpen, student.id) ?? ""}
                   className={buttonLook(bookFirst ? "secondary" : "primary")}
                 >
-                  {onThisPage.label}
-                </a>
+                  {toOpen.label}
+                </Link>
               )}
               <BookButton
                 look={bookFirst ? "primary" : "secondary"}
@@ -90,11 +92,7 @@ export function StudentView({
                   <summary className="min-h-11 py-2.5 font-medium">
                     Done ({student.doneTasks.length})
                   </summary>
-                  <ul className="space-y-1 text-soft">
-                    {student.doneTasks.map((task) => (
-                      <li key={task.id}>{task.title}</li>
-                    ))}
-                  </ul>
+                  <DoneTasks tasks={student.doneTasks} />
                 </details>
               )}
               <div className="mt-4">
@@ -106,6 +104,18 @@ export function StudentView({
             </Card>
           </Section>
 
+          <Section id="application" title="Application">
+            <Card>
+              <p>{readySummary(student.application)}</p>
+              <Link
+                href={`/students/${student.id}/application`}
+                className={`mt-3 ${buttonLook("secondary")}`}
+              >
+                Essays and activities
+              </Link>
+            </Card>
+          </Section>
+
           <Section id="deadlines" title="Deadlines">
             <Deadlines deadlines={student.deadlines} />
           </Section>
@@ -113,6 +123,21 @@ export function StudentView({
           <Section id="sessions" title="Sessions">
             <Sessions sessions={student.sessions} />
           </Section>
+
+          {student.reviewNotes.length > 0 && (
+            <Section id="notes" title="Your notes">
+              <Card>
+                <ul className="divide-y divide-line">
+                  {student.reviewNotes.map((note) => (
+                    <li key={note.id} className="py-3 first:pt-0 last:pb-0">
+                      <p className="text-soft">{note.weekLabel}</p>
+                      <p className="whitespace-pre-line">{note.text}</p>
+                    </li>
+                  ))}
+                </ul>
+              </Card>
+            </Section>
+          )}
 
           {student.schools.length > 0 && (
             <Section

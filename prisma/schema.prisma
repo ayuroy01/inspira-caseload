@@ -90,6 +90,52 @@ enum SchoolStatus {
   REJECTED
 }
 
+enum EssayKind {
+  // The one essay every school sees, written once in AMCAS.
+  PERSONAL
+  // Written for a single school, after the main application is in.
+  SCHOOL
+}
+
+enum EssayStatus {
+  DRAFTING
+  // The student is done for now and waits for the counselor.
+  TO_REVIEW
+  FINAL
+}
+
+// The 19 experience types in the 2027 AMCAS application, in its own order.
+enum ActivityKind {
+  ARTISTIC
+  HEALTH_ADVOCACY
+  VOLUNTEER_CLINICAL
+  VOLUNTEER_OTHER
+  CONFERENCE
+  EXTRACURRICULAR
+  HOBBY
+  HONOR
+  ATHLETICS
+  LEADERSHIP
+  MILITARY
+  OTHER
+  PAID_CLINICAL
+  PAID_OTHER
+  SHADOWING
+  PRESENTATION
+  PUBLICATION
+  RESEARCH
+  TEACHING
+}
+
+// Parts of an application only a person can say are finished.
+enum ApplicationStep {
+  COURSEWORK
+  ACTIVITIES
+  SCHOOL_LIST
+  LETTERS
+  TRANSCRIPT
+}
+
 model Student {
   id            String  @id @default(cuid())
   firstName     String
@@ -117,6 +163,9 @@ model Student {
   values     String?
   helpWanted String?
 
+  // What the counselor has marked as finished.
+  stepsDone ApplicationStep[]
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -126,6 +175,8 @@ model Student {
   sessions      Session[]
   reviews       Review[]
   targetSchools TargetSchool[]
+  essays        Essay[]
+  activities    Activity[]
 
   @@index([stage])
   @@index([lastName, firstName])
@@ -152,6 +203,9 @@ model Task {
   id          String    @id @default(cuid())
   studentId   String
   deadlineId  String?
+  // Set when it asks for the next version of one essay or activity.
+  essayId     String?
+  activityId  String?
   kind        TaskKind
   title       String
   dueOn       DateTime? @db.Date
@@ -162,9 +216,13 @@ model Task {
   student     Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
   // The deadline this work feeds into, if any.
   deadline    Deadline? @relation(fields: [deadlineId], references: [id], onDelete: SetNull)
+  essay       Essay?    @relation(fields: [essayId], references: [id], onDelete: SetNull)
+  activity    Activity? @relation(fields: [activityId], references: [id], onDelete: SetNull)
 
   @@index([studentId, completedAt])
   @@index([deadlineId])
+  @@index([essayId])
+  @@index([activityId])
 }
 
 // A date set by someone else: a school, the testing body, an interviewer.
@@ -178,6 +236,7 @@ model Deadline {
   completedAt DateTime?
   student     Student      @relation(fields: [studentId], references: [id], onDelete: Cascade)
   tasks       Task[]
+  essays      Essay[]
 
   @@index([studentId, dueOn])
 }
@@ -218,4 +277,70 @@ model TargetSchool {
   student   Student      @relation(fields: [studentId], references: [id], onDelete: Cascade)
 
   @@unique([studentId, name])
+}
+
+// Its due date is the deadline's, so there's one place to look for it.
+model Essay {
+  id         String      @id @default(cuid())
+  studentId  String
+  deadlineId String?
+  kind       EssayKind
+  title      String
+  // In characters. Schools set their own, and some set none.
+  maxLength  Int?
+  status     EssayStatus @default(DRAFTING)
+  draft      String      @default("")
+  // The counselor's comments on the draft.
+  feedback   String      @default("")
+  // When the counselor got the draft they still have to read.
+  receivedOn DateTime?   @db.Date
+  student    Student     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  deadline   Deadline?   @relation(fields: [deadlineId], references: [id], onDelete: SetNull)
+
+  earlierDrafts EarlierDraft[]
+  tasks         Task[]
+
+  @@index([studentId])
+  @@index([deadlineId])
+}
+
+// A draft the counselor has answered, kept once a newer one replaced it.
+model EarlierDraft {
+  id       String @id @default(cuid())
+  essayId  String
+  // 1 for the first draft.
+  number   Int
+  draft    String
+  feedback String @default("")
+  essay    Essay  @relation(fields: [essayId], references: [id], onDelete: Cascade)
+
+  @@unique([essayId, number])
+}
+
+// One entry in the Work and Activities section of AMCAS.
+model Activity {
+  id               String       @id @default(cuid())
+  studentId        String
+  kind             ActivityKind @default(OTHER)
+  title            String
+  // In the student's words, since one activity can have several date ranges.
+  dates            String       @default("")
+  organization     String       @default("")
+  // Someone a school can ask whether it happened.
+  contact          String       @default("")
+  // Hours done so far. AMCAS wants the ones still to come on their own.
+  hours            Int?
+  hoursToCome      Int?
+  description      String       @default("")
+  isMostMeaningful Boolean      @default(false)
+  // Why it mattered. AMCAS only asks this for the most meaningful ones.
+  meaning          String       @default("")
+  // The counselor's comments on this entry.
+  feedback         String       @default("")
+  // Set while it waits for the counselor to read it.
+  receivedOn       DateTime?    @db.Date
+  student          Student      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  tasks            Task[]
+
+  @@index([studentId])
 }

@@ -26,6 +26,18 @@ export function demoCalendar(today: IsoDate) {
     /** January 15, 2027 */
     long: (day: number) =>
       written(day, { month: "long", day: "numeric", year: "numeric" }),
+    /** Sep 2024 to May 2026, or "to now" for something still going on. */
+    monthsBetween: (from: number, to?: number) => {
+      const month = (offset: number) =>
+        new Intl.DateTimeFormat("en-US", {
+          month: "short",
+          year: "numeric",
+          timeZone: "UTC",
+        }).format(
+          new Date(Date.UTC(year, Number(today.slice(5, 7)) - 1 + offset, 1)),
+        );
+      return `${month(from)} to ${to === undefined ? "now" : month(to)}`;
+    },
     /** April 2027 */
     monthYear: (day: number) =>
       written(day, { month: "long", year: "numeric" }),

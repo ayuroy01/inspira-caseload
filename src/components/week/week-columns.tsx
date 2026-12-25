@@ -21,9 +21,21 @@ export function WeekColumns({
   today: string;
 }) {
   const waiting = [...now, ...soon];
-  const [chosenId, setChosenId] = useState<string | null>(null);
-  // Once the chosen student leaves the list, the most urgent one takes over.
-  const shown = waiting.find(({ id }) => id === chosenId) ?? waiting[0];
+  const [chosenId, setChosenId] = useState(waiting[0]?.id);
+  const [leftId, setLeftId] = useState<string>();
+  const find = (wanted?: string) => waiting.find(({ id }) => id === wanted);
+  // A save can change the order, but never who is on screen. Once that student
+  // leaves the list the most urgent one takes over, until undo brings them back.
+  const shown = find(leftId) ?? find(chosenId) ?? waiting[0];
+  if (shown?.id !== chosenId) {
+    setLeftId(find(chosenId) ? undefined : chosenId);
+    setChosenId(shown?.id);
+  }
+
+  function choose(id: string) {
+    setLeftId(undefined);
+    setChosenId(id);
+  }
 
   // Moves focus to the new name, but not when the page first opens.
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -52,7 +64,7 @@ export function WeekColumns({
             key={student.id}
             student={student}
             isSelected={student.id === shown?.id}
-            onChoose={() => setChosenId(student.id)}
+            onChoose={() => choose(student.id)}
           />
         ))}
       </ul>

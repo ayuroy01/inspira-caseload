@@ -6,6 +6,7 @@ const PAGES = [
   ["This week", "/"],
   ["All students", "/students"],
   ["a student", "/students/mei-ling-zhao"],
+  ["an application", "/students/grace-oyelaran/application"],
   ["a missing page", "/nowhere"],
 ] as const;
 
@@ -50,6 +51,16 @@ test("every page carries the security headers", async ({ request }) => {
   expect(headers["x-frame-options"]).toBe("DENY");
   expect(headers["x-content-type-options"]).toBe("nosniff");
   expect(headers["x-powered-by"]).toBeUndefined();
+});
+
+test("broken addresses get a clear answer", async ({ request }) => {
+  const missing = await request.get("/api/nothing/here");
+  expect(missing.status()).toBe(404);
+  expect((await missing.json()).error.code).toBe("not_found");
+  expect((await request.get("/students/%E0%A4%A")).status()).toBeLessThan(500);
+  // Pages with a dot in the address are protected like any other.
+  const headers = (await request.get("/icon.svg/x")).headers();
+  expect(headers["content-security-policy"]).toBeDefined();
 });
 
 test("health check reaches the database", async ({ request }) => {

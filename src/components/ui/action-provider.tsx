@@ -12,27 +12,28 @@ import {
   type ReactNode,
 } from "react";
 import { send, type ApiRequest } from "@/lib/send";
+import { Toast, type Message } from "./toast";
+import { useKeptFocus } from "./use-kept-focus";
 
 export type Action = {
   request: ApiRequest;
-  /** What to say when it worked, such as "Marked as reviewed." */
-  done: string;
-  /** How to reverse it. Gets the endpoint's answer, for ids of new records. */
+  /**
+   * What to say when it worked, such as "Marked as reviewed.", and how to
+   * reverse it. Both can use the endpoint's answer, for ids of new records.
+   */
+  done: string | ((data: unknown) => string);
   undo?: (data: unknown) => ApiRequest;
-};
-
-type Message = {
-  text: string;
-  isError: boolean;
-  undo?: ApiRequest;
 };
 
 type ActionContext = {
   /** Saves a change, refreshes the page and offers undo. True if it worked. */
   run: (action: Action) => Promise<boolean>;
+  /** Shows a message without saving anything. */
+  say: (text: string) => void;
   isBusy: boolean;
   /** What went wrong last time, until the next try. */
   error: string | null;
+  clearError: () => void;
 };
 
 const Context = createContext<ActionContext | null>(null);
@@ -43,82 +44,96 @@ export function useAction(): ActionContext {
   return context;
 }
 
-const MESSAGE_SECONDS = 10;
+/** Long enough for a second tap that was meant for a button that just left. */
+const SETTLE_MS = 400;
 
 export function ActionProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const [message, setMessage] = useState<Message | null>(null);
   const [isSending, setIsSending] = useState(false);
   const [isRefreshing, startRefresh] = useTransition();
-  const isBusy = isSending || isRefreshing;
+  const [isSettling, setIsSettling] = useState(false);
+  const [wasRefreshing, setWasRefreshing] = useState(false);
+  // Set right here, so there's no moment in between when buttons look ready.
+  if (isRefreshing !== wasRefreshing) {
+    setWasRefreshing(isRefreshing);
+    setIsSettling(!isRefreshing);
+  }
+  const isBusy = isSending || isRefreshing || isSettling;
+  const keepFocus = useKeptFocus();
 
-  const run = useCallback(
-    async ({ request, done, undo }: Action) => {
+  // Runs when the new page is there, which is when things have moved.
+  useEffect(() => {
+    if (!isRefreshing) return;
+    return () => {
+      keepFocus();
+      setTimeout(() => setIsSettling(false), SETTLE_MS);
+    };
+  }, [isRefreshing, keepFocus]);
+
+  const sendAndRefresh = useCallback(
+    async (request: ApiRequest) => {
       setIsSending(true);
-      setMessage(null);
       const result = await send(request);
       setIsSending(false);
-      if (!result.ok) {
-        setMessage({ text: result.message, isError: true });
-        return false;
-      }
-      setMessage({ text: done, isError: false, undo: undo?.(result.data) });
-      startRefresh(() => router.refresh());
-      return true;
+      if (result.ok) startRefresh(() => router.refresh());
+      return result;
     },
     [router],
   );
 
-  useEffect(() => {
-    if (!message || message.isError) return;
-    const timer = setTimeout(() => setMessage(null), MESSAGE_SECONDS * 1000);
-    return () => clearTimeout(timer);
-  }, [message]);
+  const run = useCallback(
+    async ({ request, done, undo }: Action) => {
+      setMessage(null);
+      const result = await sendAndRefresh(request);
+      setMessage(
+        result.ok
+          ? {
+              text: typeof done === "string" ? done : done(result.data),
+              undo: undo?.(result.data),
+            }
+          : { text: result.message, isError: true },
+      );
+      return result.ok;
+    },
+    [sendAndRefresh],
+  );
+
+  // The old message stays until there's an answer, so undo can't get lost.
+  const undo = useCallback(
+    async (request: ApiRequest) => {
+      const result = await sendAndRefresh(request);
+      setMessage(
+        result.ok
+          ? { text: "Undone." }
+          : { text: result.message, isError: true, undo: request },
+      );
+    },
+    [sendAndRefresh],
+  );
+
+  const say = useCallback((text: string) => setMessage({ text }), []);
+  const dismiss = useCallback(() => setMessage(null), []);
+  const clearError = useCallback(
+    () => setMessage((current) => (current?.isError ? null : current)),
+    [],
+  );
 
   const error = message?.isError ? message.text : null;
-  const context = useMemo(() => ({ run, isBusy, error }), [run, isBusy, error]);
+  const context = useMemo(
+    () => ({ run, say, isBusy, error, clearError }),
+    [run, say, isBusy, error, clearError],
+  );
 
   return (
     <Context value={context}>
       {children}
-      {/* Always on the page, so screen readers announce what appears in it. */}
-      <div
-        role="status"
-        className="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex justify-center p-4"
-      >
-        {message && (
-          <div className="pointer-events-auto flex w-full max-w-md items-center justify-between gap-3 rounded-lg border border-line bg-toast py-2 pr-2 pl-5 text-white shadow-lg">
-            <p className="py-2">{message.text}</p>
-            {message.undo ? (
-              <MessageButton
-                disabled={isBusy}
-                onClick={() =>
-                  message.undo &&
-                  void run({ request: message.undo, done: "Undone." })
-                }
-              >
-                Undo
-              </MessageButton>
-            ) : (
-              <MessageButton onClick={() => setMessage(null)}>OK</MessageButton>
-            )}
-          </div>
-        )}
-      </div>
+      <Toast
+        message={message}
+        isBusy={isBusy}
+        onUndo={undo}
+        onDismiss={dismiss}
+      />
     </Context>
-  );
-}
-
-function MessageButton(props: {
-  children: ReactNode;
-  disabled?: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      className="min-h-11 shrink-0 rounded-lg px-4 font-semibold underline underline-offset-4 hover:bg-white/10 focus-visible:outline-white"
-      {...props}
-    />
   );
 }

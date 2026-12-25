@@ -1,17 +1,19 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { addDays } from "@/lib/dates";
 import {
-  addTask,
   bookSession,
   cancelBooking,
   clearReview,
-  removeTask,
   saveReview,
   setFactConfirmed,
   updateSession,
-  updateTask,
 } from "@/server/caseload/actions";
 import { getCaseload } from "@/server/caseload/caseload";
+import {
+  addTask,
+  removeTask,
+  updateTask,
+} from "@/server/caseload/task-changes";
 import { getDb } from "@/server/db";
 import { resetDemoData } from "@/server/demo/reset";
 
@@ -58,6 +60,19 @@ describe("booking", () => {
     await expect(book("nobody", "2026-12-23")).rejects.toThrow("no longer");
   });
 
+  it("stops at 200, past ones included", async () => {
+    await db.session.createMany({
+      data: Array.from({ length: 200 }, () => ({
+        studentId: "amara-okafor",
+        kind: "CHECK_IN" as const,
+        startsAt: new Date("2026-12-01T15:00:00Z"),
+      })),
+    });
+    await expect(
+      bookSession(db, "amara-okafor", practice, NOW),
+    ).rejects.toThrow("plenty of sessions");
+  });
+
   it("never deletes a session that already happened", async () => {
     await expect(
       cancelBooking(db, "priya-raman-session-1", NOW),
@@ -99,15 +114,15 @@ describe("tasks", () => {
   });
 
   it("can be finished, reopened and moved", async () => {
-    const late = (await find("ruth-abramson")).openTasks[0];
+    const late = (await find("grace-oyelaran")).openTasks[0];
     if (!late) throw new Error("No task");
 
     await updateTask(db, late.id, { isDone: true }, NOW);
-    expect((await find("ruth-abramson")).group).toBe("on-track");
+    expect((await find("grace-oyelaran")).group).toBe("on-track");
     await updateTask(db, late.id, { isDone: false }, NOW);
-    expect((await find("ruth-abramson")).group).toBe("soon");
+    expect((await find("grace-oyelaran")).group).toBe("soon");
     await updateTask(db, late.id, { dueOn: "2027-01-08" }, NOW);
-    expect((await find("ruth-abramson")).group).toBe("on-track");
+    expect((await find("grace-oyelaran")).group).toBe("on-track");
   });
 });
 
@@ -136,6 +151,35 @@ describe("reviews", () => {
       },
     });
     expect((await find("priya-raman")).snoozedUntil).toBeNull();
+  });
+
+  it("puts a student back on the list when a snooze ends early", async () => {
+    const until = addDays(TODAY, 7);
+    const review = { note: "On holiday", snoozedUntil: until };
+    await saveReview(db, "liam-osullivan", review, TODAY);
+    expect((await find("liam-osullivan")).isReviewed).toBe(true);
+
+    await db.deadline.create({
+      data: {
+        studentId: "liam-osullivan",
+        kind: "INTERVIEW",
+        title: "Surprise interview",
+        dueOn: new Date("2026-12-30"),
+      },
+    });
+    expect(await find("liam-osullivan")).toMatchObject({
+      group: "now",
+      snoozedUntil: null,
+      isReviewed: false,
+      review: { note: "On holiday" },
+    });
+
+    // Looking at them again counts, and the old snooze doesn't come back.
+    await saveReview(db, "liam-osullivan", {}, TODAY);
+    expect(await find("liam-osullivan")).toMatchObject({
+      isReviewed: true,
+      review: { note: "On holiday", snoozedUntil: null },
+    });
   });
 
   it("keeps a running snooze when next week's note is added", async () => {

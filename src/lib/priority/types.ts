@@ -1,10 +1,12 @@
 import type {
   ApplicantType,
   DeadlineKind,
+  EssayStatus,
   SessionKind,
   SessionStatus,
   Stage,
   TargetDegree,
+  TaskKind,
 } from "@/generated/prisma/enums";
 import type { IsoDate } from "@/lib/dates";
 import type { FactField, ResolvedFact } from "@/lib/facts/types";
@@ -21,15 +23,21 @@ export type StudentSnapshot = {
   tasks: SnapshotTask[];
   deadlines: SnapshotDeadline[];
   sessions: SnapshotSession[];
+  essays: SnapshotEssay[];
+  /** Only the ones waiting for the counselor to read them. */
+  activities: { id: string; title: string; receivedOn: IsoDate }[];
   snooze: { until: IsoDate; seenFlags: string[] } | null;
 };
 
 export type SnapshotTask = {
   id: string;
+  kind: TaskKind;
   title: string;
   dueOn: IsoDate | null;
   isDone: boolean;
   deadlineId: string | null;
+  /** Set when it asks for the next draft of one essay. */
+  essayId: string | null;
 };
 
 export type SnapshotDeadline = {
@@ -47,12 +55,25 @@ export type SnapshotSession = {
   day: IsoDate;
 };
 
+export type SnapshotEssay = {
+  id: string;
+  title: string;
+  status: EssayStatus;
+  /** When a draft that still has to be read arrived. */
+  receivedOn: IsoDate | null;
+  deadlineId: string | null;
+};
+
 /** `now`: needs you this week. `soon`: keep an eye on it. */
 export type FlagLevel = "now" | "soon";
+
+/** The parts of the application page where something can be waiting. */
+export type ApplicationSection = "essays" | "activities";
 
 export type NextStep =
   | { label: string; action: "book-session"; sessionKind: SessionKind }
   | { label: string; action: "update-tasks" }
+  | { label: string; action: "open-application"; section: ApplicationSection }
   | {
       label: string;
       action: "open-student";
@@ -62,8 +83,11 @@ export type NextStep =
 
 /** One reason a student needs attention, in words the counselor can act on. */
 export type Flag = {
-  /** Stays the same while the problem is the same. Used by snooze. */
-  key: string;
+  /**
+   * One for each thing it's about that is urgent by itself. Snooze remembers
+   * them, so only a new one ends it early. Finishing one never does.
+   */
+  keys: string[];
   level: FlagLevel;
   /** The short version, enough on its own. */
   reason: string;

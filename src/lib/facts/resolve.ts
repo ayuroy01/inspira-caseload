@@ -3,7 +3,7 @@ import { readFact } from "./read";
 import type { FactField, FactRecord, Reading, ResolvedFact } from "./types";
 
 /** After this long, a value that keeps changing is worth asking about again. */
-export const OUT_OF_DATE_AFTER_DAYS = 180;
+const OUT_OF_DATE_AFTER_DAYS = 180;
 
 const KEEPS_CHANGING: ReadonlySet<FactField> = new Set([
   "GPA",

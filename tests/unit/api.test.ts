@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { bookSessionSchema, saveReviewSchema } from "@/lib/requests";
+import { Prisma } from "@/generated/prisma/client";
+import {
+  bookSessionSchema,
+  saveReviewSchema,
+  updateStepSchema,
+} from "@/lib/requests";
 import { ApiError, endpoint, readBody } from "@/server/api";
 
 const context = { params: Promise.resolve({}) };
@@ -32,6 +37,19 @@ describe("endpoint", () => {
     });
   });
 
+  it("says so when somebody else just removed or added the same thing", async () => {
+    const failWith = (code: string) =>
+      answer(async () => {
+        throw new Prisma.PrismaClientKnownRequestError("Details", {
+          code,
+          clientVersion: "test",
+        });
+      });
+    expect((await failWith("P2025")).status).toBe(404);
+    expect((await failWith("P2003")).status).toBe(404);
+    expect((await failWith("P2002")).status).toBe(409);
+  });
+
   it("never leaks the details of an unexpected error", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const { status, body } = await answer(async () => {
@@ -53,8 +71,38 @@ describe("readBody", () => {
     await expect(read("{oops")).rejects.toMatchObject({ status: 400 });
     await expect(read('{"studentId":"x"}')).rejects.toThrow();
     await expect(
-      read(JSON.stringify({ note: "a".repeat(20_000) })),
+      read(JSON.stringify({ note: "a".repeat(250_001) })),
     ).rejects.toMatchObject({ status: 413 });
+    // Counted in bytes, and these take three each.
+    await expect(
+      read(JSON.stringify({ note: "“".repeat(100_000) })),
+    ).rejects.toMatchObject({ status: 413 });
+  });
+
+  it("stops reading once there's too much, instead of taking it all in", async () => {
+    let sent = 0;
+    const endless = new ReadableStream<Uint8Array>({
+      pull(stream) {
+        sent++;
+        stream.enqueue(new Uint8Array(50_000).fill(97));
+      },
+    });
+    const request = new Request("http://localhost/api", {
+      method: "POST",
+      body: endless,
+      headers: { "content-type": "application/json" },
+      duplex: "half",
+    } as RequestInit);
+    await expect(readBody(request, saveReviewSchema)).rejects.toMatchObject({
+      status: 413,
+    });
+    expect(sent).toBeLessThan(10);
+  });
+
+  it("refuses an id no database could hold", () => {
+    const step = { step: "LETTERS", isDone: false, reopen: ["a\0b"] };
+    expect(updateStepSchema.safeParse(step).success).toBe(false);
+    expect(updateStepSchema.parse({ ...step, reopen: ["a"] })).toBeTruthy();
   });
 });
 
@@ -69,6 +117,8 @@ describe("booking input", () => {
     [{ day: "2027-02-30" }],
     [{ day: "01/05/2027" }],
     [{ day: "9999-99-99" }],
+    // What a date box gives for the year "26".
+    [{ day: "0026-01-05" }],
     [{ time: "25:00" }],
     [{ kind: "PARTY" }],
   ])("refuses %j", (change) => {

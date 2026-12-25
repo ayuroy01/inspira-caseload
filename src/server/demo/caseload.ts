@@ -1,8 +1,10 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { addDays, fromIsoDate, type IsoDate } from "@/lib/dates";
+import { AMCAS } from "@/lib/application/amcas";
+import { DEMO_APPLICATIONS } from "./applications";
 import { demoCalendar } from "./calendar";
 import { demoStudents } from "./students";
-import type { DemoDeadline, DemoSession, DemoTask } from "./types";
+import type { DemoDeadline, DemoEssay, DemoSession, DemoTask } from "./types";
 
 /** Every row of the demo caseload, ready to insert table by table. */
 export function buildDemoCaseload(today: IsoDate) {
@@ -13,12 +15,24 @@ export function buildDemoCaseload(today: IsoDate) {
     tasks: [] as Prisma.TaskCreateManyInput[],
     sessions: [] as Prisma.SessionCreateManyInput[],
     targetSchools: [] as Prisma.TargetSchoolCreateManyInput[],
+    essays: [] as Prisma.EssayCreateManyInput[],
+    earlierDrafts: [] as Prisma.EarlierDraftCreateManyInput[],
+    activities: [] as Prisma.ActivityCreateManyInput[],
   };
   const day = (offset: number) => fromIsoDate(addDays(today, offset));
   const optionalDay = (offset?: number) =>
     offset === undefined ? null : day(offset);
 
-  for (const demo of demoStudents(demoCalendar(today))) {
+  const deadlineIdOf = (studentId: string, title: string) => {
+    const found = rows.deadlines.find(
+      (row) => row.studentId === studentId && row.title === title,
+    );
+    if (!found) throw new Error(`${studentId} has no deadline "${title}"`);
+    return found.id;
+  };
+
+  const calendar = demoCalendar(today);
+  for (const demo of demoStudents(calendar)) {
     const { facts, deadlines, tasks, sessions, schools, ...profile } = demo;
     // Readable and the same after every reset, so links keep working.
     const studentId = slug(`${demo.firstName} ${demo.lastName}`);
@@ -36,11 +50,12 @@ export function buildDemoCaseload(today: IsoDate) {
       }),
     );
 
-    const addTask = (task: DemoTask, deadlineId: string | null) =>
+    const addTask = (task: DemoTask, deadlineId?: string, essayId?: string) =>
       rows.tasks.push({
         id: `${studentId}-task-${rows.tasks.length + 1}`,
         studentId,
         deadlineId,
+        essayId,
         kind: task.kind,
         title: task.title,
         dueOn: optionalDay(task.due),
@@ -61,7 +76,7 @@ export function buildDemoCaseload(today: IsoDate) {
       });
       deadline.tasks?.forEach((task) => addTask(task, id));
     });
-    tasks?.forEach((task) => addTask(task, null));
+    tasks?.forEach((task) => addTask(task));
 
     sessions?.forEach((session, index) =>
       rows.sessions.push({
@@ -84,6 +99,89 @@ export function buildDemoCaseload(today: IsoDate) {
         });
       }
     }
+
+    const addEarlierDrafts = (essayId: string, demo: DemoEssay) =>
+      demo.earlierDrafts?.forEach((earlier, index) =>
+        rows.earlierDrafts.push({
+          id: `${essayId}-draft-${index + 1}`,
+          essayId,
+          number: index + 1,
+          ...earlier,
+        }),
+      );
+
+    /** The same task as the app adds when a next draft gets a date. */
+    const askForNext = (
+      essay: { id: string; kind: "PERSONAL" | "SCHOOL"; title: string },
+      { nextDueDay, earlierDrafts }: DemoEssay,
+      deadlineId?: string,
+    ) => {
+      if (nextDueDay === undefined) return;
+      const number = (earlierDrafts?.length ?? 0) + 2;
+      addTask(
+        {
+          kind:
+            essay.kind === "PERSONAL"
+              ? "PERSONAL_STATEMENT"
+              : "SECONDARY_ESSAY",
+          title: `${essay.title}, draft ${number}`,
+          due: nextDueDay,
+        },
+        deadlineId,
+        essay.id,
+      );
+    };
+
+    const application = DEMO_APPLICATIONS[studentId];
+    if (application?.personalEssay) {
+      const { receivedDay, nextDueDay, earlierDrafts, ...essay } =
+        application.personalEssay;
+      const about = {
+        id: `${studentId}-personal-essay`,
+        kind: "PERSONAL",
+        title: "Personal essay",
+      } as const;
+      addEarlierDrafts(about.id, { earlierDrafts });
+      rows.essays.push({
+        ...about,
+        studentId,
+        maxLength: AMCAS.personalEssay,
+        receivedOn: optionalDay(receivedDay),
+        ...essay,
+      });
+      askForNext(about, { nextDueDay, earlierDrafts });
+    }
+    application?.schoolEssays?.forEach((entry, index) => {
+      const { receivedDay, nextDueDay, earlierDrafts, deadline, ...essay } =
+        entry;
+      const id = `${studentId}-essay-${index + 1}`;
+      const deadlineId = deadline && deadlineIdOf(studentId, deadline);
+      addEarlierDrafts(id, { earlierDrafts });
+      rows.essays.push({
+        id,
+        studentId,
+        kind: "SCHOOL",
+        deadlineId,
+        receivedOn: optionalDay(receivedDay),
+        ...essay,
+      });
+      askForNext(
+        { id, kind: "SCHOOL", title: essay.title },
+        { nextDueDay, earlierDrafts },
+        deadlineId,
+      );
+    });
+    application?.activities?.forEach((entry, index) => {
+      const { months, receivedDay, ...activity } = entry;
+      rows.activities.push({
+        id: `${studentId}-activity-${index + 1}`,
+        studentId,
+        dates: months && calendar.monthsBetween(...months),
+        isMostMeaningful: activity.meaning !== undefined,
+        receivedOn: optionalDay(receivedDay),
+        ...activity,
+      });
+    });
   }
   return rows;
 }

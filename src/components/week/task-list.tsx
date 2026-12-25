@@ -29,6 +29,44 @@ export function TaskList({
   );
 }
 
+/** Finished ones. Any can go back on the list if it turns out it isn't. */
+export function DoneTasks({
+  tasks,
+}: {
+  tasks: { id: string; title: string }[];
+}) {
+  const { run, isBusy } = useAction();
+  const change = (id: string, isDone: boolean) => ({
+    method: "PATCH" as const,
+    path: `/api/tasks/${id}`,
+    body: { isDone },
+  });
+  return (
+    <ul className="divide-y divide-line">
+      {tasks.map(({ id, title }) => (
+        <li key={id} className="flex items-center justify-between gap-3 py-1">
+          <span className="min-w-0 text-soft">{title}</span>
+          <Button
+            look="quiet"
+            className="-mr-4 shrink-0"
+            disabled={isBusy}
+            aria-label={`Not done after all: ${title}`}
+            onClick={() =>
+              void run({
+                request: change(id, false),
+                done: `Back on the list: ${title}.`,
+                undo: () => change(id, true),
+              })
+            }
+          >
+            Not done
+          </Button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function TaskItem({
   task,
   today,

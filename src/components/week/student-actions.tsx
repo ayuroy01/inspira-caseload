@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
 import { useAction } from "@/components/ui/action-provider";
-import { Button, buttonLook } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
+import { buttonLook } from "@/components/ui/button-look";
 import { Sheet } from "@/components/ui/sheet";
+import { useSheet } from "@/components/ui/use-sheet";
 import type { NextStep } from "@/lib/priority/types";
 import type { CaseloadEntry } from "@/server/caseload/caseload";
 import { AddTaskForm } from "./add-task-form";
@@ -12,6 +13,7 @@ import { BookSessionForm } from "./book-session-form";
 import { NoteForm } from "./note-form";
 import { reviewAction } from "./review-requests";
 import { SnoozeForm } from "./snooze-form";
+import { stepHref } from "./step-href";
 import { TaskList } from "./task-list";
 
 type View = "menu" | "book" | "tasks" | "add-task" | "note" | "snooze";
@@ -32,9 +34,8 @@ export function StudentActions({
   /** Only one button on screen is filled, so the rest are outlined. */
   isFilled?: boolean;
 }) {
-  const { run, isBusy, error } = useAction();
-  const [view, setView] = useState<View | null>(null);
-  const close = () => setView(null);
+  const { run, isBusy } = useAction();
+  const { name: view, show: setView, close } = useSheet<View>();
   const step = student.flags[0]?.nextStep;
 
   const nextStep = step && (
@@ -82,6 +83,7 @@ export function StudentActions({
             {markReviewed}
             <Button
               aria-label={`More for ${student.name}`}
+              disabled={isBusy}
               onClick={() => setView("menu")}
             >
               More
@@ -91,7 +93,11 @@ export function StudentActions({
       )}
 
       {view && (
-        <Sheet title={sheetTitle(view, student)} onClose={close} error={error}>
+        <Sheet
+          title={sheetTitle(view, student)}
+          onClose={close}
+          asksBeforeClosing={view === "note"}
+        >
           {view === "menu" && (
             <div className="flex flex-col gap-2">
               <Menu onChoose={setView} studentId={student.id} />
@@ -151,12 +157,11 @@ function NextStepButton({
   studentId: string;
   onOpen: (view: View) => void;
 }) {
-  if (step.action === "open-student") {
+  const { isBusy } = useAction();
+  const href = stepHref(step, studentId);
+  if (href) {
     return (
-      <Link
-        href={`/students/${studentId}#${step.section}`}
-        className={buttonLook(look)}
-      >
+      <Link href={href} className={buttonLook(look)}>
         {step.label}
       </Link>
     );
@@ -164,6 +169,7 @@ function NextStepButton({
   return (
     <Button
       look={look}
+      disabled={isBusy}
       onClick={() => onOpen(step.action === "book-session" ? "book" : "tasks")}
     >
       {step.label}
@@ -180,9 +186,12 @@ function Menu({
   onChoose: (view: View) => void;
   look?: "secondary" | "quiet";
 }) {
+  const { isBusy } = useAction();
   const choose = (view: View, label: string) => (
     <Button
       look={look}
+      // The save may be about to take this student off the screen.
+      disabled={isBusy}
       className={look === "quiet" ? "px-3" : ""}
       onClick={() => onChoose(view)}
     >

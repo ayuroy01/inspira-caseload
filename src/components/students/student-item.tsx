@@ -5,14 +5,16 @@ import type { CaseloadEntry } from "@/server/caseload/caseload";
 
 export function StudentItem({
   student,
+  readiness,
   today,
 }: {
   student: CaseloadEntry;
+  /** How far the application is, in a few words. */
+  readiness: string;
   today: string;
 }) {
-  const reason = student.flags[0]?.reason;
   return (
-    <li className="relative -mx-4 px-4 py-3 break-words hover:bg-brand-tint sm:-mx-5 sm:px-5">
+    <li className="relative -mx-4 px-4 py-3 wrap-anywhere hover:bg-brand-tint sm:-mx-5 sm:px-5">
       <div className="flex flex-wrap items-center justify-between gap-x-3">
         <h2 className="min-w-0 text-lg font-semibold">
           <Link
@@ -27,7 +29,8 @@ export function StudentItem({
         </p>
       </div>
       <p className="text-soft">{student.stageLabel}</p>
-      {reason && <p>{reason}</p>}
+      <p className="text-soft">Application: {readiness}</p>
+      {student.mainReason && <p>{student.mainReason}</p>}
       {student.nextDeadline && (
         <p className="text-soft">
           Next deadline: {student.nextDeadline.title} (

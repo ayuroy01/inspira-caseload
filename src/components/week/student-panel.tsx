@@ -19,14 +19,14 @@ export function StudentPanel({
   return (
     <section
       aria-labelledby="panel-name"
-      className={`max-h-[calc(100dvh-5.5rem)] overflow-y-auto rounded-lg border border-t-6 border-line bg-card p-6 break-words ${isNow ? "border-t-now-solid" : "border-t-soon"}`}
+      className={`max-h-[calc(100dvh-5.5rem)] overflow-y-auto rounded-lg border border-t-6 border-line bg-card p-6 wrap-anywhere ${isNow ? "border-t-now-solid" : "border-t-soon"}`}
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <h2
           id="panel-name"
           ref={headingRef}
           tabIndex={-1}
-          className="text-2xl font-semibold"
+          className="min-w-0 text-2xl font-semibold"
         >
           {student.name}
         </h2>
@@ -46,6 +46,20 @@ export function StudentPanel({
         />
       </div>
       <StudentActions student={student} today={today} inPanel />
+      {student.lastNote && (
+        <p className="mt-4 whitespace-pre-line text-soft">
+          <span className="font-semibold">From the last session:</span>{" "}
+          {student.lastNote}
+        </p>
+      )}
+      {student.lastReviewNote && (
+        <p className="mt-4 whitespace-pre-line text-soft">
+          <span className="font-semibold">
+            Your note, {student.lastReviewNote.weekLabel.toLowerCase()}:
+          </span>{" "}
+          {student.lastReviewNote.text}
+        </p>
+      )}
 
       <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2">
         <h3 className="text-lg font-semibold">

@@ -13,12 +13,19 @@ import {
 } from "@/lib/labels";
 import { prioritize } from "@/lib/priority/prioritize";
 import { relativeDay, shortDate } from "@/lib/words";
-import { openTasks, sessionTime } from "./caseload";
+import { applicationInclude, toApplication } from "./application";
+import { openTasks, reviewNote, sessionTime } from "./caseload";
 import { snapshotInclude, toSnapshot } from "./snapshot";
 
 const detailInclude = {
+  ...applicationInclude,
   ...snapshotInclude,
+  // The priority rules need less of these than this page does.
+  essays: applicationInclude.essays,
+  activities: applicationInclude.activities,
   targetSchools: { orderBy: { name: "asc" } },
+  // The rules only look at the first, which is the latest.
+  reviews: { orderBy: { weekOf: "desc" } },
 } satisfies Prisma.StudentInclude;
 
 type DetailRow = Prisma.StudentGetPayload<{ include: typeof detailInclude }>;
@@ -87,6 +94,10 @@ export async function getStudentDetail(
       };
     }),
     sessions: splitSessions(row, now),
+    reviewNotes: row.reviews
+      .filter(({ note }) => note)
+      .map((review) => ({ id: review.id, ...reviewNote(review, today) })),
+    application: toApplication(row, snapshot.facts, today),
     schools: Object.keys(SCHOOL_STATUS_LABELS).flatMap((key) => {
       const status = SchoolStatus[key as SchoolStatus];
       const names = row.targetSchools

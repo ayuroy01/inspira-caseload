@@ -24,22 +24,27 @@ it resets itself every night.
   progress. Every one of these can be undone.
 - **A student's page** has their tasks, deadlines, sessions and numbers, and
   asks "which is right?" when two sources disagree.
+- **An application page** for each student, for essays, AMCAS activities and
+  what's left before submitting. See what changed since the last draft, answer
+  it, and say when the next one is due. That becomes a task, which ticks itself
+  off when the draft comes in. "This week" lists what's waiting to be read.
 - **Add a task** when a student owes you something new, tick it off, or move its
   date.
-- **All students** shows everyone's stage, next deadline, tasks owed and sessions
-  in one table. It can be searched, filtered and sorted. Click anywhere on a line
-  to open the student.
+- **All students** shows everyone's stage, how far their application is, next
+  deadline, tasks owed and sessions in one table. It can be searched, filtered
+  and sorted. Click anywhere on a line to open the student.
 - **Dark mode** is one click in the top bar, and is remembered.
 
 ## Who needs attention first
 
-Seven small rules each look for one kind of problem. A rule gives a reason, a
+Eight small rules each look for one kind of problem. A rule gives a reason, a
 next step and one of two levels.
 
 | Rule                                     | Needs you now           | Keep an eye on         |
 | ---------------------------------------- | ----------------------- | ---------------------- |
 | Deadline with unfinished work            | Passed, or in 7 days    | In 21 days             |
 | Interview with no practice interview     | In 14 days              | In 21 days             |
+| Draft waiting for you to read            | 14 days                 | 7 days                 |
 | Late task                                | Over 7 days late        | 1 to 7 days late       |
 | No session lately, and nothing booked    | 6 weeks                 | 3 weeks                |
 | No MCAT score, and no workable test date | Applications in 90 days | Applications in a year |
@@ -49,7 +54,7 @@ next step and one of two levels.
 The most serious reason decides the group, and three smaller reasons together
 count as a serious one. Inside a group, the nearest deadline comes first.
 
-There is no score. "Personal statement is 12 days late" tells a counselor what
+There is no score. "Personal essay, draft 2: 12 days late" tells a counselor what
 to do. "Risk: 73" doesn't, and if it's wrong, nobody can see why.
 
 A snoozed student comes back early if a new urgent reason appears.
@@ -87,7 +92,9 @@ The counselor has 20 minutes, so:
   open student on the right, with one main button. Finish one and the next opens.
 - **Undo instead of "are you sure?"** It's faster, and mistakes cost nothing.
 - **Progress is saved.** An interrupted review picks up where it stopped.
-- **Three screens.** One sharp weekly review beats many shallow features.
+- **Few screens.** One sharp weekly review beats many shallow features.
+- **The counselor gives the feedback.** The app checks limits, hours and gaps. It
+  never judges the writing.
 - **Everyday words.** Color never carries meaning on its own.
 - **Phones get the same features** in one column, with large buttons.
 
@@ -143,13 +150,20 @@ GitHub Actions runs all of these on every push.
 - **The cutoffs are informed guesses.** They need testing with real counselors.
 - **Profiles can't be edited, and deadlines can't be added.** The app covers the
   weekly review, not data entry.
-- **Booking only saves the session here.** It doesn't message the student.
+- **Students can't log in.** The counselor pastes in drafts and activities.
+- **The application checks follow AMCAS**, which most MD programs use. DO, Texas
+  and MD/PhD applications have extra or different rules.
+- **The five drafts before the current one are kept.** Older ones go.
+- **In browsers from before 2026,** going back leaves an open form without
+  asking. Closing it, reloading the page and closing the tab all ask first.
+- **Booking only saves the session here.** It doesn't message the student, and
+  cancelling works through Undo, right after booking.
 - **Two people editing at once:** the last change wins.
 - **The whole caseload is ranked on every visit.** That's quick for one
   counselor's list, but thousands of students would need stored results.
 
 ## Next
 
-Editing profiles, adding deadlines and importing a spreadsheet, then optional AI
-feedback on AMCAS experience descriptions. It would point out strengths, gaps
-and questions to ask, and never affect who comes first.
+Editing profiles, adding deadlines and importing a spreadsheet. Then optional AI
+suggestions on activity descriptions, which the counselor could use or ignore.
+They would never affect who comes first.

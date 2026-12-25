@@ -10,6 +10,10 @@ export const THRESHOLDS = {
   /** A task this late is no longer a small slip. */
   taskNowAfterDaysLate: 7,
 
+  /** Days a finished draft has waited for the counselor to read it. */
+  draftWaitingSoonDays: 7,
+  draftWaitingNowDays: 14,
+
   /** Time needed to fit in at least one practice interview. */
   interviewNowDays: 14,
   interviewSoonDays: 21,
