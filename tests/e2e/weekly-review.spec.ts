@@ -156,8 +156,16 @@ test("undo by keyboard never takes away a half-written note", async ({
   await choose(page, "Sofia Marchetti", "Add a note");
   await box.fill("Half a th");
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Keep editing" }).focus();
-  await page.keyboard.press("Control+z");
+  await expect(
+    page.getByRole("button", { name: "Keep editing" }),
+  ).toBeFocused();
+  // Sent straight to the page. Pressing the keys would also undo the typing on
+  // some computers, which is the browser's own doing.
+  await page.evaluate(() =>
+    document.body.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true }),
+    ),
+  );
   await page.keyboard.press("Enter");
   // Straight back to where the writing stopped.
   await expect(box).toBeFocused();

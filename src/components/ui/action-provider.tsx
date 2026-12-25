@@ -53,6 +53,12 @@ export function ActionProvider({ children }: { children: ReactNode }) {
   const [isSending, setIsSending] = useState(false);
   const [isRefreshing, startRefresh] = useTransition();
   const [isSettling, setIsSettling] = useState(false);
+  const [wasRefreshing, setWasRefreshing] = useState(false);
+  // Set right here, so there's no moment in between when buttons look ready.
+  if (isRefreshing !== wasRefreshing) {
+    setWasRefreshing(isRefreshing);
+    setIsSettling(!isRefreshing);
+  }
   const isBusy = isSending || isRefreshing || isSettling;
   const keepFocus = useKeptFocus();
 
@@ -61,7 +67,6 @@ export function ActionProvider({ children }: { children: ReactNode }) {
     if (!isRefreshing) return;
     return () => {
       keepFocus();
-      setIsSettling(true);
       setTimeout(() => setIsSettling(false), SETTLE_MS);
     };
   }, [isRefreshing, keepFocus]);
