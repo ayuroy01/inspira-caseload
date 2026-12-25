@@ -1,3 +1,4 @@
+import type { Locator } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { isWide, open as openStudent } from "./helpers";
 
@@ -48,6 +49,53 @@ test("the full list shows each student's next deadline and tasks", async ({
   } else {
     await expect(main).toContainText("2 tasks owed");
   }
+});
+
+test("clicking anywhere on a student's line opens them", async ({ page }) => {
+  // Clicks the middle of the line, well away from the name.
+  const clickLine = (locator: Locator) =>
+    locator
+      .filter({ hasText: "Chloe Bennett" })
+      .filter({ visible: true })
+      .click({ timeout: 5000 });
+
+  await page.goto("/students?search=chloe");
+  await clickLine(page.getByRole("main").locator("tr, li"));
+  await expect(page).toHaveURL(/chloe-bennett$/);
+
+  await page.goto("/");
+  await clickLine(
+    page.getByRole("region", { name: /^On track/ }).getByRole("listitem"),
+  );
+  await expect(page).toHaveURL(/chloe-bennett$/);
+});
+
+test("menus open from their label, calendars from the whole box", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const opened = (element: Element) =>
+      document.documentElement.setAttribute(
+        "data-opened",
+        element.getAttribute("name") ?? "",
+      );
+    HTMLSelectElement.prototype.showPicker = function () {
+      opened(this);
+    };
+    HTMLInputElement.prototype.showPicker = function () {
+      opened(this);
+    };
+  });
+  const html = page.locator("html");
+  await page.goto("/students");
+  await page.getByText("Sort by").click({ position: { x: 5, y: 5 } });
+  await expect(html).toHaveAttribute("data-opened", "sort");
+
+  await page.goto("/students/mei-ling-zhao");
+  await page
+    .getByLabel("New date for First school list")
+    .click({ position: { x: 20, y: 20 } });
+  await expect(html).toHaveAttribute("data-opened", "day");
 });
 
 test("goes through every student page by page", async ({ page }) => {

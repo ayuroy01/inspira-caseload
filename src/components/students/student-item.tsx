@@ -12,12 +12,12 @@ export function StudentItem({
 }) {
   const reason = student.flags[0]?.reason;
   return (
-    <li className="py-3 break-words">
+    <li className="relative -mx-4 px-4 py-3 break-words hover:bg-brand-tint sm:-mx-5 sm:px-5">
       <div className="flex flex-wrap items-center justify-between gap-x-3">
         <h2 className="min-w-0 text-lg font-semibold">
           <Link
             href={`/students/${student.id}`}
-            className="inline-flex min-h-11 items-center underline-offset-4 hover:underline"
+            className="stretched-link inline-flex min-h-11 items-center underline-offset-4 hover:underline"
           >
             {student.name}
           </Link>

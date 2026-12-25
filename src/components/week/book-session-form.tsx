@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useAction } from "@/components/ui/action-provider";
 import { Button } from "@/components/ui/button";
-import { Field, inputLook } from "@/components/ui/field";
+import { DateInput, Field, inputLook, Select } from "@/components/ui/field";
 import type { SessionKind } from "@/generated/prisma/enums";
 import { addDays, fromIsoDate } from "@/lib/dates";
 import { SESSION_LABELS } from "@/lib/labels";
@@ -53,8 +53,7 @@ export function BookSessionForm({
       }}
     >
       <Field label="What for">
-        <select
-          className={inputLook}
+        <Select
           value={form.kind}
           onChange={({ target }) =>
             setForm({ ...form, kind: target.value as SessionKind })
@@ -65,12 +64,11 @@ export function BookSessionForm({
               {label}
             </option>
           ))}
-        </select>
+        </Select>
       </Field>
       <div className="grid grid-cols-2 gap-3">
         <Field label="Day">
-          <input
-            type="date"
+          <DateInput
             required
             min={today}
             max={addDays(today, 365)}

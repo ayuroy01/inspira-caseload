@@ -18,11 +18,11 @@ export function StudentCard({
     <li
       className={`rounded-lg bg-card p-4 sm:flex sm:gap-6 sm:p-5 ${isFirst && isNow ? "border-2 border-now" : "border border-line"}`}
     >
-      <div className="min-w-0 grow">
+      <div className="relative min-w-0 grow">
         <h3 className="text-lg font-semibold">
           <Link
             href={`/students/${student.id}`}
-            className="underline-offset-4 hover:underline"
+            className="stretched-link underline-offset-4 hover:underline"
           >
             {student.name}
           </Link>
