@@ -31,6 +31,23 @@ describe("changes between two drafts", () => {
     );
   });
 
+  it("doesn't mark a word that stayed next to a cut", () => {
+    const before = "I met Mr. A and he sang. Mr. A drove the bus to town.";
+    const after = "Mr. A drove the bus to town. We ate.";
+    expect(marked(changesBetween(before, after))).toBe(
+      "-[I met Mr. A and he sang. ]Mr. A drove the bus to town. +[We ate.]",
+    );
+  });
+
+  it("keeps a space where a draft's last word meets the next change", () => {
+    expect(marked(changesBetween("I sat. We ate.", "I sat."))).toBe(
+      "I sat.-[ We ate.]",
+    );
+    expect(
+      marked(changesBetween("I want to be a doctor.", "I want to be there.")),
+    ).toBe("I want to be -[a doctor. ]+[there.]");
+  });
+
   it("shows a rewritten sentence in one piece", () => {
     const before = "She was kind. It taught me a lot about me.\n\nThen I left.";
     const after = "She was kind. She asked me about the bus.\n\nThen I left.";
@@ -57,5 +74,13 @@ describe("changes between two drafts", () => {
     const changes = changesBetween(before, draft);
     expect(sideOf(changes, "removed")).toBe(draft);
     expect(sideOf(changes, "added")?.split(/\s+/)).toEqual(before.split(/\s+/));
+    // The opening was cut, and one sentence rewritten. Nothing else.
+    expect(changes?.map(({ kind }) => kind)).toEqual([
+      "removed",
+      "same",
+      "removed",
+      "added",
+      "same",
+    ]);
   });
 });

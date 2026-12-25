@@ -52,23 +52,31 @@ export function changesBetween(before: string, after: string): Change[] | null {
   const add = (kind: Change["kind"], text: string) => {
     if (text) changes.push({ kind, text });
   };
-  let removed = "";
-  let added = "";
+  let removed: string[] = [];
+  let added: string[] = [];
   // Words in both that come after a change. A few of them between two changes
   // are part of one rewritten sentence, and easier to read that way.
   let kept: { old: string; now: string }[] = [];
   const finish = () => {
+    // A word that both sides end with wasn't changed after all.
+    while (removed.length && isSame(removed.at(-1), added.at(-1))) {
+      kept.unshift({ old: removed.pop() ?? "", now: added.pop() ?? "" });
+    }
+    // The last word of a draft has no space after it.
+    const isGlued = /\S$/.test(changes.at(-1)?.text ?? "");
+    const cut = (isGlued && removed.length ? " " : "") + removed.join("");
     // Its line breaks would split the new sentence that takes its place.
-    add("removed", added ? removed.replace(/\s+$/, " ") : removed);
-    add("added", added);
+    add("removed", added.length ? cut.replace(/\s*$/, cut && " ") : cut);
+    add("added", added.join(""));
     add("same", kept.map(({ now }) => now).join(""));
-    [removed, added, kept] = ["", "", []];
+    [removed, added, kept] = [[], [], []];
   };
   const change = () => {
-    if (kept.length > MAX_ISLAND || !(removed || added)) return finish();
+    const hasChange = removed.length > 0 || added.length > 0;
+    if (kept.length > MAX_ISLAND || !hasChange) return finish();
     for (const word of kept) {
-      removed += word.old;
-      added += word.now;
+      removed.push(word.old);
+      added.push(word.now);
     }
     kept = [];
   };
@@ -86,10 +94,10 @@ export function changesBetween(before: string, after: string): Change[] | null {
     const isRemoved =
       !nowWord || (oldWord && sharedFrom(i + 1, j) >= sharedFrom(i, j + 1));
     if (isRemoved) {
-      removed += oldWord;
+      removed.push(oldWord);
       i++;
     } else {
-      added += nowWord;
+      added.push(nowWord);
       j++;
     }
   }
