@@ -11,12 +11,15 @@ export function Sheet({
   title,
   onClose,
   error,
+  staysOnOutsideClick = false,
   children,
 }: {
   title: string;
   onClose: () => void;
   /** Shown here because the page behind an open sheet can't be reached. */
   error?: string | null;
+  /** For long forms. Escape and Close still work. */
+  staysOnOutsideClick?: boolean;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -38,7 +41,7 @@ export function Sheet({
       className="sheet bg-card text-ink"
       onClose={onClose}
       onClick={(event) => {
-        if (event.target === ref.current) onClose();
+        if (event.target === ref.current && !staysOnOutsideClick) onClose();
       }}
     >
       <div className="p-5 pb-8 sm:p-6">

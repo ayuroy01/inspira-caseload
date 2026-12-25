@@ -1,0 +1,83 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
+import type { StudentDetail } from "@/server/caseload/student-detail";
+import { Activities } from "./activities";
+import { Checklist } from "./checklist";
+import { Essays } from "./essays";
+import { readySummary } from "./summary";
+
+export function ApplicationView({
+  student,
+  today,
+}: {
+  student: StudentDetail;
+  today: string;
+}) {
+  const { application } = student;
+  const { checks, essays, activities } = application;
+  return (
+    <div className="break-words">
+      <Link
+        href={`/students/${student.id}`}
+        className="inline-flex min-h-11 items-center font-medium text-brand underline underline-offset-4"
+      >
+        Back to {student.name}
+      </Link>
+      <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
+        Application
+      </h1>
+      <p className="mt-1 text-lg">
+        {student.name}. {student.stageLabel}
+      </p>
+      <div className="mt-6 grid items-start gap-6 lg:grid-cols-2 xl:grid-cols-[22rem_minmax(0,1fr)_minmax(0,1fr)]">
+        <Section
+          id="ready"
+          title={application.isSubmitted ? "School essays" : "Ready to submit?"}
+        >
+          <p className="mb-4">{readySummary(application)}</p>
+          <Checklist
+            checks={checks}
+            student={{ id: student.id, firstName: student.firstName }}
+            today={today}
+          />
+        </Section>
+        <Section id="essays" title="Essays">
+          <Essays
+            studentId={student.id}
+            essays={essays}
+            isSubmitted={application.isSubmitted}
+          />
+        </Section>
+        {/* Too late to add any once the application is in. */}
+        {(!application.isSubmitted || activities.length > 0) && (
+          <Section id="activities" title="Activities">
+            <Activities studentId={student.id} activities={activities} />
+          </Section>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Section({
+  id,
+  title,
+  children,
+}: {
+  id: string;
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <section
+      id={id}
+      aria-labelledby={`${id}-title`}
+      className="min-w-0 rounded-lg border border-line bg-card p-4 sm:p-5"
+    >
+      <h2 id={`${id}-title`} className="mb-3 text-xl font-semibold">
+        {title}
+      </h2>
+      {children}
+    </section>
+  );
+}

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useAction } from "@/components/ui/action-provider";
 import { Button } from "@/components/ui/button";
 import { DateInput, Field, inputLook } from "@/components/ui/field";
+import type { TaskKind } from "@/generated/prisma/enums";
 import { MAX_TASK_LENGTH } from "@/lib/config";
 import { addDays } from "@/lib/dates";
 
@@ -11,21 +12,30 @@ import { addDays } from "@/lib/dates";
 export function AddTaskForm({
   student,
   today,
+  suggestion,
   onDone,
 }: {
   student: { id: string; firstName: string };
   today: string;
+  suggestion?: { kind: TaskKind; title: string };
   onDone: () => void;
 }) {
   const { run, isBusy } = useAction();
-  const [form, setForm] = useState({ title: "", dueOn: "" });
+  const [form, setForm] = useState({
+    title: suggestion?.title ?? "",
+    dueOn: "",
+  });
 
   async function add() {
     const worked = await run({
       request: {
         method: "POST",
         path: `/api/students/${student.id}/tasks`,
-        body: { title: form.title, dueOn: form.dueOn || null },
+        body: {
+          kind: suggestion?.kind,
+          title: form.title,
+          dueOn: form.dueOn || null,
+        },
       },
       done: `Task added for ${student.firstName}.`,
       undo: (data) => ({

@@ -6,6 +6,7 @@ const PAGES = [
   ["This week", "/"],
   ["All students", "/students"],
   ["a student", "/students/mei-ling-zhao"],
+  ["an application", "/students/grace-oyelaran/application"],
   ["a missing page", "/nowhere"],
 ] as const;
 

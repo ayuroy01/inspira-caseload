@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { readySummary } from "@/components/application/summary";
 import { buttonLook } from "@/components/ui/button";
 import { Reasons } from "@/components/week/reasons";
 import { AddTaskButton } from "@/components/week/add-task-button";
@@ -103,6 +104,18 @@ export function StudentView({
                   today={today}
                 />
               </div>
+            </Card>
+          </Section>
+
+          <Section id="application" title="Application">
+            <Card>
+              <p>{readySummary(student.application)}</p>
+              <Link
+                href={`/students/${student.id}/application`}
+                className={`mt-3 ${buttonLook("secondary")}`}
+              >
+                Essays and activities
+              </Link>
             </Card>
           </Section>
 

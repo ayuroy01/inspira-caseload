@@ -1,0 +1,43 @@
+"use client";
+
+import { useState, type ReactNode } from "react";
+import { useAction } from "@/components/ui/action-provider";
+import { Button } from "@/components/ui/button";
+import { Sheet } from "@/components/ui/sheet";
+
+/** A button that opens a form in a sheet. */
+export function EditButton({
+  children,
+  label,
+  title,
+  form,
+}: {
+  children: ReactNode;
+  /** Read out instead of the button's words, when those repeat in a list. */
+  label?: string;
+  title: string;
+  form: (close: () => void) => ReactNode;
+}) {
+  const { error } = useAction();
+  const [isOpen, setIsOpen] = useState(false);
+  const close = () => setIsOpen(false);
+
+  return (
+    <>
+      <Button aria-label={label} onClick={() => setIsOpen(true)}>
+        {children}
+      </Button>
+      {isOpen && (
+        <Sheet
+          title={title}
+          onClose={close}
+          error={error}
+          // A stray click shouldn't throw away a page of writing.
+          staysOnOutsideClick
+        >
+          {form(close)}
+        </Sheet>
+      )}
+    </>
+  );
+}
