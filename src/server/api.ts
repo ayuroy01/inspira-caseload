@@ -26,13 +26,17 @@ type Handler<Params> = (request: Request, params: Params) => Promise<unknown>;
  * `{ data }` when it works, `{ error: { code, message } }` when it doesn't.
  */
 export function endpoint<
-  Params extends Record<string, string> = Record<string, never>,
+  Params extends Record<string, string | string[]> = Record<string, never>,
 >(handler: Handler<Params>) {
   return async (request: Request, context: { params: Promise<Params> }) => {
     try {
       const params = await context.params;
       // Addresses without a variable part have no params at all.
-      if (Object.values(params ?? {}).some(isUnstorable))
+      if (
+        Object.values(params ?? {})
+          .flat()
+          .some(isUnstorable)
+      )
         throw notFound("page");
       const data = await handler(request, params);
       return Response.json({ data: data ?? null });
@@ -67,8 +71,8 @@ function errorResponse(error: unknown): Response {
   return reply(500, "server_error", "Something went wrong. Please try again.");
 }
 
-/** Room for a long draft and the ones before it. */
-const MAX_BODY_BYTES = 100_000;
+/** Room for a long draft and the ones before it, in any alphabet. */
+const MAX_BODY_BYTES = 250_000;
 
 /** Reads a small JSON body and checks it against a schema. */
 export async function readBody<Schema extends z.ZodType>(
@@ -79,11 +83,7 @@ export async function readBody<Schema extends z.ZodType>(
   if (!request.headers.get("content-type")?.startsWith("application/json")) {
     throw new ApiError(415, "not_json", "Send JSON.");
   }
-  if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY_BYTES) {
-    throw tooLarge();
-  }
-  const text = await request.text();
-  if (text.length > MAX_BODY_BYTES) throw tooLarge();
+  const text = await readText(request);
 
   let body: unknown;
   try {
@@ -94,5 +94,24 @@ export async function readBody<Schema extends z.ZodType>(
   return schema.parse(body);
 }
 
-const tooLarge = () =>
-  new ApiError(413, "too_large", "That's too much text to save at once.");
+/** Stops as soon as there's too much, whatever size the sender claimed. */
+async function readText(request: Request): Promise<string> {
+  const decoder = new TextDecoder();
+  const reader = request.body?.getReader();
+  let text = "";
+  let size = 0;
+  for (;;) {
+    const part = await reader?.read();
+    if (!part || part.done) return text + decoder.decode();
+    size += part.value.byteLength;
+    if (size > MAX_BODY_BYTES) {
+      await reader?.cancel();
+      throw new ApiError(
+        413,
+        "too_large",
+        "That's too much text to save at once.",
+      );
+    }
+    text += decoder.decode(part.value, { stream: true });
+  }
+}

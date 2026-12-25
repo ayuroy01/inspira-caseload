@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Prisma } from "@/generated/prisma/client";
-import { bookSessionSchema, saveReviewSchema } from "@/lib/requests";
+import {
+  bookSessionSchema,
+  saveReviewSchema,
+  updateStepSchema,
+} from "@/lib/requests";
 import { ApiError, endpoint, readBody } from "@/server/api";
 
 const context = { params: Promise.resolve({}) };
@@ -67,8 +71,38 @@ describe("readBody", () => {
     await expect(read("{oops")).rejects.toMatchObject({ status: 400 });
     await expect(read('{"studentId":"x"}')).rejects.toThrow();
     await expect(
-      read(JSON.stringify({ note: "a".repeat(100_001) })),
+      read(JSON.stringify({ note: "a".repeat(250_001) })),
     ).rejects.toMatchObject({ status: 413 });
+    // Counted in bytes, and these take three each.
+    await expect(
+      read(JSON.stringify({ note: "“".repeat(100_000) })),
+    ).rejects.toMatchObject({ status: 413 });
+  });
+
+  it("stops reading once there's too much, instead of taking it all in", async () => {
+    let sent = 0;
+    const endless = new ReadableStream<Uint8Array>({
+      pull(stream) {
+        sent++;
+        stream.enqueue(new Uint8Array(50_000).fill(97));
+      },
+    });
+    const request = new Request("http://localhost/api", {
+      method: "POST",
+      body: endless,
+      headers: { "content-type": "application/json" },
+      duplex: "half",
+    } as RequestInit);
+    await expect(readBody(request, saveReviewSchema)).rejects.toMatchObject({
+      status: 413,
+    });
+    expect(sent).toBeLessThan(10);
+  });
+
+  it("refuses an id no database could hold", () => {
+    const step = { step: "LETTERS", isDone: false, reopen: ["a\0b"] };
+    expect(updateStepSchema.safeParse(step).success).toBe(false);
+    expect(updateStepSchema.parse({ ...step, reopen: ["a"] })).toBeTruthy();
   });
 });
 
