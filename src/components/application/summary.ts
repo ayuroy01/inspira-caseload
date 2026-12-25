@@ -1,7 +1,7 @@
 import { countOf } from "@/lib/words";
 import type { Application } from "@/server/caseload/application";
 
-/** "2 of 3 ready to submit. 1 draft waiting for you to read." */
+/** "2 of 4 parts ready. 1 draft waiting for you to read." */
 export function readySummary({
   stage,
   isSubmitted,
@@ -27,7 +27,7 @@ export function readySummary({
   ) {
     parts.push("Not writing yet.");
   } else {
-    parts.push(`${readyCount} of ${total} ready to submit.`);
+    parts.push(`${readyCount} of ${total} parts ready.`);
   }
   if (toReadCount > 0) {
     parts.push(`${countOf(toReadCount, "draft")} waiting for you to read.`);

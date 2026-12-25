@@ -1,7 +1,7 @@
 "use client";
 
 import { AMCAS } from "@/lib/application/amcas";
-import { hoursOf } from "@/lib/application/checks";
+import { hoursOf, lengthOf } from "@/lib/application/checks";
 import { ACTIVITY_LABELS } from "@/lib/labels";
 import type {
   ActivityRecord,
@@ -13,7 +13,7 @@ import { Feedback, Writing } from "./writing";
 
 export function Activities({
   studentId,
-  application: { activities, hoursToCheck },
+  application: { activities, hoursDiffer, isSubmitted },
 }: {
   studentId: string;
   application: Application;
@@ -21,16 +21,18 @@ export function Activities({
   return (
     <>
       <p className="text-soft">
-        {activities.length} of up to {AMCAS.activities}. Add dates and contacts
-        in AMCAS itself.
+        {activities.length} of up to {AMCAS.activities}.{" "}
+        {isSubmitted
+          ? "AMCAS doesn't allow changes to these any more."
+          : "AMCAS doesn't allow changes to these after submitting."}
       </p>
-      {hoursToCheck.length > 0 && (
+      {hoursDiffer.length > 0 && (
         <div className="mt-4 rounded-lg bg-soon-tint p-4">
           <h3 className="font-medium text-soon">
             Hours that don&apos;t match the profile
           </h3>
           <ul className="mt-1">
-            {hoursToCheck.map((line) => (
+            {hoursDiffer.map((line) => (
               <li key={line}>{line}</li>
             ))}
           </ul>
@@ -93,19 +95,23 @@ function ActivitySummary({ activity }: { activity: ActivityRecord }) {
           .filter(Boolean)
           .join(". ")}
       </p>
-      {activity.problems.length > 0 ? (
+      {/* A number, not a verdict. Fitting the limit doesn't make it good. */}
+      {description && (
+        <p className="text-soft">
+          {lengthOf(description, AMCAS.activityDescription)}
+        </p>
+      )}
+      {activity.problems.length > 0 && (
         <ul className="text-soon">
           {activity.problems.map((problem) => (
             <li key={problem}>{problem}</li>
           ))}
         </ul>
-      ) : (
-        <p className="text-ok">Nothing missing.</p>
       )}
-      <Feedback text={activity.feedback} />
-      {description && (
+      <Feedback text={activity.feedback} canCopy />
+      {(description || meaning) && (
         <Writing summary="Read it">
-          <p className="whitespace-pre-line">{description}</p>
+          {description && <p className="whitespace-pre-line">{description}</p>}
           {isMostMeaningful && meaning && (
             <p className="whitespace-pre-line">
               <span className="font-medium">Why it mattered:</span> {meaning}

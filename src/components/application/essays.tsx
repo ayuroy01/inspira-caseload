@@ -1,9 +1,11 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { AMCAS } from "@/lib/application/amcas";
 import type { Application, EssayRecord } from "@/server/caseload/application";
 import { EditButton } from "./edit-button";
-import { EssayForm, newEssay } from "./essay-form";
+import { draftNumber, newEssay, nextDraft } from "./essay-body";
+import { EssayForm } from "./essay-form";
 import { Feedback, Writing } from "./writing";
 
 export function Essays({
@@ -33,7 +35,7 @@ export function Essays({
                 form={(close) => (
                   <EssayForm
                     {...shared}
-                    start={newEssay(
+                    saved={newEssay(
                       "PERSONAL",
                       "Personal essay",
                       AMCAS.personalEssay,
@@ -50,14 +52,14 @@ export function Essays({
         {essays.map((essay) => (
           <li key={essay.id} className="py-4 first:pt-0 last:pb-0">
             <EssaySummary essay={essay} />
-            <div className="mt-2">
+            <div className="mt-2 flex flex-wrap gap-2">
               <EditButton
                 label={`Edit or give feedback: ${essay.title}`}
                 title={essay.title}
                 form={(close) => (
                   <EssayForm
                     {...shared}
-                    start={essay}
+                    saved={essay}
                     id={essay.id}
                     onDone={close}
                   />
@@ -65,6 +67,23 @@ export function Essays({
               >
                 Edit or give feedback
               </EditButton>
+              {essay.status === "DRAFTING" && essay.draft && (
+                <EditButton
+                  label={`Add the next draft: ${essay.title}`}
+                  title={`${essay.title}, draft ${draftNumber(essay) + 1}`}
+                  form={(close) => (
+                    <EssayForm
+                      {...shared}
+                      saved={essay}
+                      start={nextDraft(essay)}
+                      id={essay.id}
+                      onDone={close}
+                    />
+                  )}
+                >
+                  Add the next draft
+                </EditButton>
+              )}
             </div>
           </li>
         ))}
@@ -75,7 +94,7 @@ export function Essays({
           form={(close) => (
             <EssayForm
               {...shared}
-              start={newEssay("SCHOOL", "", null)}
+              saved={newEssay("SCHOOL", "", null)}
               onDone={close}
             />
           )}
@@ -88,24 +107,52 @@ export function Essays({
 }
 
 function EssaySummary({ essay }: { essay: EssayRecord }) {
-  const isWaiting = essay.status === "TO_REVIEW";
+  const { status, draft, earlierDrafts } = essay;
+  const isWaiting = status === "TO_REVIEW";
+  const number = draftNumber(essay);
+
+  // A draft that's been answered folds away, which moves everything else.
+  const heading = useRef<HTMLHeadingElement>(null);
+  const lastStatus = useRef(status);
+  useEffect(() => {
+    if (lastStatus.current === status) return;
+    lastStatus.current = status;
+    heading.current?.scrollIntoView({ block: "nearest" });
+  }, [status]);
+
   return (
     <>
-      <h3 className="font-medium">{essay.title}</h3>
+      <h3 ref={heading} className="scroll-mt-20 font-medium">
+        {essay.title}
+      </h3>
       <p className={isWaiting ? "text-soon" : "text-soft"}>
-        {[essay.statusLabel, essay.arrivedLabel].filter(Boolean).join(". ")}
+        {[
+          earlierDrafts.length > 0 && `Draft ${number}`,
+          essay.statusLabel,
+          essay.arrivedLabel,
+        ]
+          .filter(Boolean)
+          .join(". ")}
       </p>
+      {essay.lengthLabel && <p className="text-soft">{essay.lengthLabel}</p>}
       {essay.dueLabel && <p className="text-soft">{essay.dueLabel}</p>}
-      <Feedback text={essay.feedback} />
-      {essay.draft && (
+      <Feedback text={essay.feedback} canCopy />
+      {draft && (
         <Writing
           summary="Read the draft"
           // The one the counselor came here for.
           isOpen={isWaiting}
         >
-          <p className="whitespace-pre-line">{essay.draft}</p>
+          <p className="whitespace-pre-line">{draft}</p>
         </Writing>
       )}
+      {/* The newest first, since that's the one to compare with. */}
+      {earlierDrafts.toReversed().map((earlier) => (
+        <Writing key={earlier.number} summary={`Read draft ${earlier.number}`}>
+          <Feedback text={earlier.feedback} />
+          <p className="whitespace-pre-line">{earlier.draft}</p>
+        </Writing>
+      ))}
     </>
   );
 }

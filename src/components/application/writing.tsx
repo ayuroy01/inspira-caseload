@@ -1,4 +1,8 @@
+"use client";
+
 import type { ReactNode } from "react";
+import { useAction } from "@/components/ui/action-provider";
+import { Button } from "@/components/ui/button";
 
 /** The student's own words, folded away until someone wants to read them. */
 export function Writing({
@@ -20,11 +24,38 @@ export function Writing({
   );
 }
 
-export function Feedback({ text }: { text: string }) {
+export function Feedback({
+  text,
+  label = "Your feedback",
+  canCopy = false,
+}: {
+  text: string;
+  label?: string;
+  canCopy?: boolean;
+}) {
+  const { say } = useAction();
   if (!text) return null;
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(text);
+      say("Feedback copied. Paste it into an email.");
+    } catch {
+      say("Your browser didn't allow that. Select the text and copy it.");
+    }
+  }
+
   return (
-    <p className="mt-2 whitespace-pre-line">
-      <span className="font-medium">Your feedback:</span> {text}
-    </p>
+    <div className="mt-2 first:mt-0">
+      <p className="whitespace-pre-line">
+        <span className="font-medium">{label}:</span> {text}
+      </p>
+      {/* Students don't sign in here, so this is how it reaches them. */}
+      {canCopy && (
+        <Button look="quiet" className="-ml-4" onClick={() => void copy()}>
+          Copy feedback
+        </Button>
+      )}
+    </div>
   );
 }

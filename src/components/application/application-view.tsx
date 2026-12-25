@@ -16,7 +16,7 @@ export function ApplicationView({
   const { application } = student;
   const { needed, canFollow, activities, isSubmitted } = application;
   return (
-    <div className="break-words">
+    <div className="wrap-anywhere">
       <Link
         href={`/students/${student.id}`}
         className="inline-flex min-h-11 items-center font-medium text-brand underline underline-offset-4"

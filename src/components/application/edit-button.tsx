@@ -27,11 +27,8 @@ export function EditButton({
       <Button
         aria-label={label}
         // Right after saving, the page still has the old text for a moment.
-        // Not "disabled", because focus has to come back to this button.
-        aria-disabled={isBusy}
-        onClick={() => {
-          if (!isBusy) setIsOpen(true);
-        }}
+        disabled={isBusy}
+        onClick={() => setIsOpen(true)}
       >
         {children}
       </Button>
