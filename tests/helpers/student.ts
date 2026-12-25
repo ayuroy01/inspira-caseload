@@ -44,6 +44,7 @@ export function student(
     deadlines: [],
     sessions: [session(-5), session(10, { status: "SCHEDULED" })],
     essays: [],
+    activities: [],
     snooze: null,
     ...changes,
     facts: resolveAll(facts),
@@ -61,6 +62,7 @@ export function task(
     dueOn: due === null ? null : inDays(due),
     isDone: false,
     deadlineId: null,
+    essayId: null,
     ...changes,
   };
 }

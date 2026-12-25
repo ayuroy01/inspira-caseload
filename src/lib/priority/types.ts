@@ -24,6 +24,8 @@ export type StudentSnapshot = {
   deadlines: SnapshotDeadline[];
   sessions: SnapshotSession[];
   essays: SnapshotEssay[];
+  /** Only the ones waiting for the counselor to read them. */
+  activities: { id: string; title: string; receivedOn: IsoDate }[];
   snooze: { until: IsoDate; seenFlags: string[] } | null;
 };
 
@@ -34,6 +36,8 @@ export type SnapshotTask = {
   dueOn: IsoDate | null;
   isDone: boolean;
   deadlineId: string | null;
+  /** Set when it asks for the next draft of one essay. */
+  essayId: string | null;
 };
 
 export type SnapshotDeadline = {
@@ -63,10 +67,13 @@ export type SnapshotEssay = {
 /** `now`: needs you this week. `soon`: keep an eye on it. */
 export type FlagLevel = "now" | "soon";
 
+/** The parts of the application page where something can be waiting. */
+export type ApplicationSection = "essays" | "activities";
+
 export type NextStep =
   | { label: string; action: "book-session"; sessionKind: SessionKind }
   | { label: string; action: "update-tasks" }
-  | { label: string; action: "open-application" }
+  | { label: string; action: "open-application"; section: ApplicationSection }
   | {
       label: string;
       action: "open-student";
@@ -76,8 +83,11 @@ export type NextStep =
 
 /** One reason a student needs attention, in words the counselor can act on. */
 export type Flag = {
-  /** Stays the same while the problem is the same. Used by snooze. */
-  key: string;
+  /**
+   * One for each thing it's about that is urgent by itself. Snooze remembers
+   * them, so only a new one ends it early. Finishing one never does.
+   */
+  keys: string[];
   level: FlagLevel;
   /** The short version, enough on its own. */
   reason: string;

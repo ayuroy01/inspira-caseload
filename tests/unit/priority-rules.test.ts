@@ -102,6 +102,7 @@ describe("deadline at risk", () => {
     expect(deadlineAtRisk(snapshot, TODAY)[0]?.nextStep).toEqual({
       label: "Read the draft",
       action: "open-application",
+      section: "essays",
     });
     const final = withEssays(essay({ ...about, status: "FINAL" }));
     expect(reason(deadlineAtRisk, final)).toContain(
@@ -128,6 +129,23 @@ describe("wording", () => {
     const test = deadline(5, { kind: "MCAT", title: "MCAT test day" });
     expect(reason(deadlineAtRisk, student({ deadlines: [test] }))).toBe(
       "MCAT test day is in 5 days.",
+    );
+  });
+
+  it("asks whether an application was sent, and how a test went", () => {
+    const past = (kind: "MCAT" | "SECONDARY_APPLICATION", title: string) =>
+      student({ deadlines: [deadline(-2, { kind, title })] });
+    const duke = past("SECONDARY_APPLICATION", "Duke");
+    expect(reason(deadlineAtRisk, duke)).toBe(
+      "Duke was due 2 days ago. Not marked as done.",
+    );
+    expect(deadlineAtRisk(duke, TODAY)[0]?.nextStep.label).toBe(
+      "Check it's sent",
+    );
+    const test = past("MCAT", "MCAT test day");
+    expect(reason(deadlineAtRisk, test)).toContain("was 2 days ago.");
+    expect(deadlineAtRisk(test, TODAY)[0]?.nextStep.label).toBe(
+      "Check how it went",
     );
   });
 
@@ -218,6 +236,25 @@ describe("late tasks", () => {
       student({ deadlines: [soon, far], tasks: [task(-3, { deadlineId })] });
     expect(level(lateTasks, late(soon.id))).toBe("none");
     expect(level(lateTasks, late(far.id))).toBe("soon");
+  });
+});
+
+describe("work behind a deadline that isn't close yet", () => {
+  const inTwoWeeks = deadline(14);
+  const about = { deadlineId: inTwoWeeks.id };
+
+  it("still shows a task or a draft that is urgent by itself", () => {
+    const late = (due: number) =>
+      student({ deadlines: [inTwoWeeks], tasks: [task(due, about)] });
+    expect(level(lateTasks, late(-8))).toBe("now");
+    expect(level(lateTasks, late(-7))).toBe("none");
+    const waiting = (days: number) =>
+      student({
+        deadlines: [inTwoWeeks],
+        essays: [{ ...waitingEssay(days), ...about }],
+      });
+    expect(level(draftsWaiting, waiting(14))).toBe("now");
+    expect(level(draftsWaiting, waiting(13))).toBe("none");
   });
 });
 
@@ -356,6 +393,22 @@ describe("drafts waiting for the counselor", () => {
       });
     expect(level(draftsWaiting, waiting(soon.id))).toBe("none");
     expect(level(draftsWaiting, waiting(far.id))).toBe("soon");
+  });
+
+  it("counts activities that came in too", () => {
+    const choir = { id: "choir", title: "Choir", receivedOn: inDays(-15) };
+    const snapshot = student({
+      activities: [choir],
+      essays: [waitingEssay(9)],
+    });
+    expect(level(draftsWaiting, snapshot)).toBe("now");
+    expect(reason(draftsWaiting, snapshot)).toBe(
+      "Choir: waiting 15 days for you to read it. 1 other draft waiting too.",
+    );
+    // Its own part of the page, which is far down on a phone.
+    expect(draftsWaiting(snapshot, TODAY)[0]?.nextStep).toMatchObject({
+      section: "activities",
+    });
   });
 
   it("isn't about drafts the student still has", () => {

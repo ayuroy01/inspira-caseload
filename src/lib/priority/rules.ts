@@ -39,39 +39,31 @@ export function deadlineAtRisk(
 
     const { work, nextStep } = unfinishedFor(student, deadline);
     const flag = (level: FlagLevel, reason: string, detail?: string): Flag => ({
-      key: `deadline:${deadline.id}`,
+      keys: [`deadline:${deadline.id}`],
       level,
       reason,
       detail,
       nextStep,
       deadline: deadline.dueOn,
     });
-    const when = relativeDay(deadline.dueOn, today);
     // A test happens on its day; everything else is due by it.
     const due = deadline.kind === "MCAT" ? "" : "due ";
+    const when = `${due}${relativeDay(deadline.dueOn, today)}`;
+    const reason = `${deadline.title} ${daysLeft < 0 ? "was" : "is"} ${when}.`;
 
     if (work.length > 0) {
-      const detail = `Not finished: ${listOf(work)}.`;
-      return daysLeft < 0
-        ? [flag("now", `${deadline.title} was due ${when}.`, detail)]
-        : [
-            flag(
-              daysLeft <= T.deadlineNowDays ? "now" : "soon",
-              `${deadline.title} is ${due}${when}.`,
-              detail,
-            ),
-          ];
+      return [
+        flag(
+          daysLeft <= T.deadlineNowDays ? "now" : "soon",
+          reason,
+          `Not finished: ${listOf(work)}.`,
+        ),
+      ];
     }
     // Nothing is known to be unfinished, so a reminder is enough.
     if (daysLeft > T.deadlineNowDays) return [];
     return [
-      flag(
-        "soon",
-        daysLeft < 0
-          ? `${deadline.title} was ${when}.`
-          : `${deadline.title} is ${due}${when}.`,
-        daysLeft < 0 ? "Not marked as done." : undefined,
-      ),
+      flag("soon", reason, daysLeft < 0 ? "Not marked as done." : undefined),
     ];
   });
 }
@@ -88,7 +80,7 @@ export function interviewWithoutPractice(
     if (daysLeft < 0) {
       return [
         {
-          key: `interview-done:${interview.id}`,
+          keys: [`interview-done:${interview.id}`],
           level: "soon",
           reason: `${interview.title} was ${relativeDay(interview.dueOn, today)}.`,
           detail: "No word yet on how it went.",
@@ -113,7 +105,7 @@ export function interviewWithoutPractice(
     if (hasPractice) return [];
     return [
       {
-        key: `interview:${interview.id}`,
+        keys: [`interview:${interview.id}`],
         level: daysLeft <= T.interviewNowDays ? "now" : "soon",
         reason: `${interview.title} is ${relativeDay(interview.dueOn, today)}.`,
         detail: "No practice interview booked.",
@@ -130,16 +122,16 @@ export function interviewWithoutPractice(
 
 /** Work the student owes is past the date they agreed. */
 export function lateTasks(student: StudentSnapshot, today: IsoDate): Flag[] {
-  const alreadySaid = deadlinesNamed(student, today);
+  const isSaid = saidByDeadline(student, today);
   const late = student.tasks
-    .flatMap((task) =>
-      !task.isDone &&
-      task.dueOn !== null &&
-      task.dueOn < today &&
-      !alreadySaid.has(task.deadlineId)
-        ? [{ ...task, daysLate: daysBetween(task.dueOn, today) }]
-        : [],
-    )
+    .flatMap(({ id, title, dueOn, isDone, deadlineId }) => {
+      if (isDone || dueOn === null || dueOn >= today) return [];
+      const daysLate = daysBetween(dueOn, today);
+      const isUrgent = daysLate > T.taskNowAfterDaysLate;
+      return isSaid(deadlineId, isUrgent)
+        ? []
+        : [{ id, title, daysLate, isUrgent }];
+    })
     .sort((a, b) => b.daysLate - a.daysLate);
 
   const latest = late[0];
@@ -147,11 +139,8 @@ export function lateTasks(student: StudentSnapshot, today: IsoDate): Flag[] {
   const others = late.length - 1;
   return [
     {
-      key: `late:${late
-        .map((task) => task.id)
-        .sort()
-        .join(",")}`,
-      level: latest.daysLate > T.taskNowAfterDaysLate ? "now" : "soon",
+      keys: late.filter((t) => t.isUrgent).map(({ id }) => `late:${id}`),
+      level: latest.isUrgent ? "now" : "soon",
       reason: `${latest.title}: ${countOf(latest.daysLate, "day")} late.`,
       detail:
         others > 0 ? `${countOf(others, "other task")} also late.` : undefined,
@@ -166,16 +155,26 @@ export function draftsWaiting(
   student: StudentSnapshot,
   today: IsoDate,
 ): Flag[] {
-  const alreadySaid = deadlinesNamed(student, today);
-  const waiting = student.essays
-    .flatMap(({ id, title, status, receivedOn, deadlineId }) =>
-      status === "TO_REVIEW" &&
-      receivedOn !== null &&
-      !alreadySaid.has(deadlineId)
-        ? [{ id, title, days: daysBetween(receivedOn, today) }]
-        : [],
-    )
-    .filter(({ days }) => days >= T.draftWaitingSoonDays)
+  const isSaid = saidByDeadline(student, today);
+  const drafts = [
+    ...student.essays
+      .filter(({ status }) => status === "TO_REVIEW")
+      .map((entry) => ({ ...entry, isActivity: false })),
+    ...student.activities.map((entry) => ({
+      ...entry,
+      deadlineId: null,
+      isActivity: true,
+    })),
+  ];
+  const waiting = drafts
+    .flatMap(({ id, title, receivedOn, deadlineId, isActivity }) => {
+      if (receivedOn === null) return [];
+      const days = daysBetween(receivedOn, today);
+      const isUrgent = days >= T.draftWaitingNowDays;
+      return days < T.draftWaitingSoonDays || isSaid(deadlineId, isUrgent)
+        ? []
+        : [{ id, title, days, isUrgent, isActivity }];
+    })
     .sort((a, b) => b.days - a.days);
 
   const oldest = waiting[0];
@@ -183,17 +182,24 @@ export function draftsWaiting(
   const others = waiting.length - 1;
   return [
     {
-      key: `draft:${waiting
-        .map(({ id }) => id)
-        .sort()
-        .join(",")}`,
-      level: oldest.days >= T.draftWaitingNowDays ? "now" : "soon",
+      keys: waiting.filter((d) => d.isUrgent).map(({ id }) => `draft:${id}`),
+      level: oldest.isUrgent ? "now" : "soon",
       reason: `${oldest.title}: waiting ${oldest.days} days for you to read it.`,
       detail:
         others > 0
           ? `${countOf(others, "other draft")} waiting too.`
           : undefined,
-      nextStep: { label: "Read the draft", action: "open-application" },
+      nextStep: oldest.isActivity
+        ? {
+            label: "Read the activity",
+            action: "open-application",
+            section: "activities",
+          }
+        : {
+            label: "Read the draft",
+            action: "open-application",
+            section: "essays",
+          },
       deadline: null,
     },
   ];
@@ -208,7 +214,7 @@ export function goneQuiet(student: StudentSnapshot, today: IsoDate): Flag[] {
 
   const flag = (level: FlagLevel, reason: string, detail: string): Flag[] => [
     {
-      key: "quiet",
+      keys: ["quiet"],
       level,
       reason,
       detail,
@@ -254,7 +260,7 @@ export function mcatPlan(student: StudentSnapshot, today: IsoDate): Flag[] {
     label: string,
   ): Flag[] => [
     {
-      key: "mcat",
+      keys: ["mcat"],
       level,
       reason,
       detail,
@@ -308,7 +314,7 @@ export function recordsDisagree(student: StudentSnapshot): Flag[] {
   const others = conflicts.length - 1;
   return [
     {
-      key: `disagree:${conflicts.map(({ field }) => field).join(",")}`,
+      keys: conflicts.map(({ field }) => `disagree:${field}`),
       level: "soon",
       reason: `${versions.length} versions of ${fieldInSentence(first.field)}.`,
       detail:
@@ -338,7 +344,7 @@ export function missingBasics(student: StudentSnapshot): Flag[] {
   if (missing.length < T.missingBasicsForUnclear) return [];
   return [
     {
-      key: "missing",
+      keys: ["missing"],
       level: "soon",
       reason: "Not enough on file to judge.",
       detail: `Missing ${listOf(missing)}.`,
@@ -379,6 +385,7 @@ function unfinishedFor(
       !task.isDone &&
       task.deadlineId === deadline.id &&
       // The essays themselves say more than a task about them.
+      task.essayId === null &&
       (task.kind !== "SECONDARY_ESSAY" || essays.length === 0),
   );
   const toRead = essays.filter(({ status }) => status === "TO_REVIEW").length;
@@ -391,32 +398,46 @@ function unfinishedFor(
   if (toRead > 0) {
     return {
       work,
-      nextStep: { label: "Read the draft", action: "open-application" },
+      nextStep: {
+        label: "Read the draft",
+        action: "open-application",
+        section: "essays",
+      },
     };
   }
   if (work.length > 0) {
     return {
       work,
-      nextStep: {
-        label: "See what's missing",
-        action: tasks.length > 0 ? "update-tasks" : "open-application",
-      },
+      nextStep:
+        tasks.length > 0
+          ? { label: "See what's missing", action: "update-tasks" }
+          : {
+              label: "See what's missing",
+              action: "open-application",
+              section: "essays",
+            },
     };
   }
   return {
     work,
     nextStep: {
-      label: "Check how it went",
+      label: deadline.kind === "MCAT" ? "Check how it went" : "Check it's sent",
       action: "open-student",
       section: "deadlines",
     },
   };
 }
 
-/** Deadlines with a reason of their own. Their work isn't said twice. */
-function deadlinesNamed(student: StudentSnapshot, today: IsoDate) {
-  const named = new Set(deadlineAtRisk(student, today).map((flag) => flag.key));
-  return {
-    has: (id: string | null) => id !== null && named.has(`deadline:${id}`),
+/**
+ * Whether a deadline's own reason already covers a piece of work, so it isn't
+ * said twice. Urgent work is only covered by a deadline that's urgent too.
+ */
+function saidByDeadline(student: StudentSnapshot, today: IsoDate) {
+  const levels = new Map(
+    deadlineAtRisk(student, today).map(({ keys, level }) => [keys[0], level]),
+  );
+  return (deadlineId: string | null, isUrgent: boolean) => {
+    const level = levels.get(`deadline:${deadlineId}`);
+    return level === "now" || (level === "soon" && !isUrgent);
   };
 }

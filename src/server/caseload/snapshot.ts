@@ -1,4 +1,4 @@
-import type { Prisma } from "@/generated/prisma/client";
+import type { Fact, Prisma } from "@/generated/prisma/client";
 import { FactField } from "@/generated/prisma/enums";
 import { COUNSELOR_TIME_ZONE } from "@/lib/config";
 import { toIsoDate, todayIn, type IsoDate } from "@/lib/dates";
@@ -21,6 +21,12 @@ export const snapshotInclude = {
       receivedOn: true,
       deadlineId: true,
     },
+    orderBy: { id: "asc" },
+  },
+  // Only the ones waiting for the counselor matter to the list.
+  activities: {
+    where: { receivedOn: { not: null } },
+    select: { id: true, title: true, receivedOn: true },
     orderBy: { id: "asc" },
   },
   reviews: { orderBy: { weekOf: "desc" }, take: 1 },
@@ -47,6 +53,7 @@ export function toSnapshot(row: StudentRow, today: IsoDate): StudentSnapshot {
       dueOn: task.dueOn && toIsoDate(task.dueOn),
       isDone: task.completedAt !== null,
       deadlineId: task.deadlineId,
+      essayId: task.essayId,
     })),
     deadlines: row.deadlines.map((deadline) => ({
       id: deadline.id,
@@ -68,6 +75,9 @@ export function toSnapshot(row: StudentRow, today: IsoDate): StudentSnapshot {
       receivedOn: essay.receivedOn && toIsoDate(essay.receivedOn),
       deadlineId: essay.deadlineId,
     })),
+    activities: row.activities.flatMap(({ id, title, receivedOn }) =>
+      receivedOn ? [{ id, title, receivedOn: toIsoDate(receivedOn) }] : [],
+    ),
     snooze: review?.snoozedUntil
       ? { until: toIsoDate(review.snoozedUntil), seenFlags: review.seenFlags }
       : null,
@@ -82,8 +92,8 @@ function displayName(row: {
   return `${row.preferredName ?? row.firstName} ${row.lastName}`;
 }
 
-function resolveFacts(
-  rows: StudentRow["facts"],
+export function resolveFacts(
+  rows: Fact[],
   today: IsoDate,
 ): Record<FactField, ResolvedFact> {
   const records = rows.map((row): FactRecord => ({

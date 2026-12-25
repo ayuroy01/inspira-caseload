@@ -12,6 +12,7 @@ import {
   student,
   task,
   TODAY,
+  waitingEssay,
 } from "../helpers/student";
 
 const conflictingGpa: [
@@ -87,6 +88,27 @@ describe("snooze", () => {
   it("ends early when something new becomes urgent", () => {
     const interview = deadline(5, { kind: "INTERVIEW" });
     expect(isSnoozed({ ...snoozed(late), deadlines: [interview] })).toBe(false);
+  });
+
+  it("stays when some of the urgent work gets finished", () => {
+    const tasks = [task(-20), task(-15)];
+    const drafts = [waitingEssay(20), waitingEssay(15)];
+    const both = snoozed(student({ tasks, essays: drafts }));
+    expect(
+      isSnoozed({
+        ...both,
+        tasks: [{ ...tasks[0]!, isDone: true }, tasks[1]!],
+        essays: [{ ...drafts[0]!, status: "DRAFTING" }, drafts[1]!],
+      }),
+    ).toBe(true);
+  });
+
+  it("ends when one more task or draft becomes urgent, but not before", () => {
+    const small = task(-7);
+    const withSmall = snoozed(student({ tasks: [task(-20), small] }));
+    expect(isSnoozed(withSmall)).toBe(true);
+    // A day later it's more than a week late as well.
+    expect(isSnoozed(withSmall, inDays(1))).toBe(false);
   });
 
   it("stays when a small thing is added", () => {
