@@ -21,8 +21,10 @@ it resets itself every night.
   progress. Every one of these can be undone.
 - **A student's page** has their tasks, deadlines, sessions and numbers, and
   asks "which is right?" when two sources disagree.
-- **All students** can be searched, filtered and sorted, for example by longest
-  since a session.
+- **Add a task** when a student owes you something new, tick it off, or move its
+  date.
+- **All students** shows everyone's stage, next deadline, tasks owed and sessions
+  in one table. It can be searched, filtered and sorted.
 - **Dark mode** is one click in the top bar, and is remembered.
 
 ## Who needs attention first
@@ -135,7 +137,8 @@ GitHub Actions runs all of these on every push.
 - **No login, one counselor.** Right for an open demo. Real student records
   would need accounts first.
 - **The cutoffs are informed guesses.** They need testing with real counselors.
-- **Profiles can't be edited.** The app covers the weekly review, not data entry.
+- **Profiles can't be edited, and deadlines can't be added.** The app covers the
+  weekly review, not data entry.
 - **Booking only saves the session here.** It doesn't message the student.
 - **Two people editing at once:** the last change wins.
 - **The whole caseload is ranked on every visit.** That's quick for one
@@ -143,6 +146,6 @@ GitHub Actions runs all of these on every push.
 
 ## Next
 
-Editing profiles and importing a spreadsheet, then optional AI feedback on AMCAS
-experience descriptions. It would point out strengths, gaps and questions to
-ask, and never affect who comes first.
+Editing profiles, adding deadlines and importing a spreadsheet, then optional AI
+feedback on AMCAS experience descriptions. It would point out strengths, gaps
+and questions to ask, and never affect who comes first.
