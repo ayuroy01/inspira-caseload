@@ -19,6 +19,7 @@ export const RULES: Rule[] = [
   deadlineAtRisk,
   interviewWithoutPractice,
   lateTasks,
+  draftsWaiting,
   goneQuiet,
   mcatPlan,
   recordsDisagree,
@@ -35,15 +36,18 @@ export function deadlineAtRisk(
     const daysLeft = daysBetween(today, deadline.dueOn);
     if (daysLeft > T.deadlineSoonDays) return [];
 
-    const unfinished = openTasksFor(student, deadline);
+    const { titles, areEssays } = unfinishedFor(student, deadline);
     const flag = (level: FlagLevel, reason: string, detail?: string): Flag => ({
       key: `deadline:${deadline.id}`,
       level,
       reason,
       detail,
       nextStep:
-        unfinished.length > 0
-          ? { label: "See what's missing", action: "update-tasks" }
+        titles.length > 0
+          ? {
+              label: "See what's missing",
+              action: areEssays ? "open-application" : "update-tasks",
+            }
           : {
               label: "Check how it went",
               action: "open-student",
@@ -55,8 +59,8 @@ export function deadlineAtRisk(
     // A test happens on its day; everything else is due by it.
     const due = deadline.kind === "MCAT" ? "" : "due ";
 
-    if (unfinished.length > 0) {
-      const work = `Not finished: ${listOf(unfinished.map((task) => task.title))}.`;
+    if (titles.length > 0) {
+      const work = `Not finished: ${listOf(titles)}.`;
       return daysLeft < 0
         ? [flag("now", `${deadline.title} was due ${when}.`, work)]
         : [
@@ -164,6 +168,41 @@ export function lateTasks(student: StudentSnapshot, today: IsoDate): Flag[] {
       detail:
         others > 0 ? `${countOf(others, "other task")} also late.` : undefined,
       nextStep: { label: "Agree a new date", action: "update-tasks" },
+      deadline: null,
+    },
+  ];
+}
+
+/** The student did their part, and is now waiting for the counselor. */
+export function draftsWaiting(
+  student: StudentSnapshot,
+  today: IsoDate,
+): Flag[] {
+  const waiting = student.essays
+    .flatMap(({ id, title, status, receivedOn }) =>
+      status === "TO_REVIEW" && receivedOn !== null
+        ? [{ id, title, days: daysBetween(receivedOn, today) }]
+        : [],
+    )
+    .filter(({ days }) => days >= T.draftWaitingSoonDays)
+    .sort((a, b) => b.days - a.days);
+
+  const oldest = waiting[0];
+  if (!oldest) return [];
+  const others = waiting.length - 1;
+  return [
+    {
+      key: `draft:${waiting
+        .map(({ id }) => id)
+        .sort()
+        .join(",")}`,
+      level: oldest.days >= T.draftWaitingNowDays ? "now" : "soon",
+      reason: `${oldest.title}: waiting ${oldest.days} days for you to read it.`,
+      detail:
+        others > 0
+          ? `${countOf(others, "other draft")} waiting too.`
+          : undefined,
+      nextStep: { label: "Read the draft", action: "open-application" },
       deadline: null,
     },
   ];
@@ -336,8 +375,16 @@ export function submissionsOpen(cycleYear: number): IsoDate {
   return `${cycleYear - 1}-05-28`;
 }
 
-function openTasksFor(student: StudentSnapshot, deadline: SnapshotDeadline) {
-  return student.tasks.filter(
+/** The work a deadline still needs. Tasks name it best, essays come second. */
+function unfinishedFor(student: StudentSnapshot, deadline: SnapshotDeadline) {
+  const titlesOf = (work: { title: string }[]) =>
+    work.map(({ title }) => title);
+  const tasks = student.tasks.filter(
     (task) => !task.isDone && task.deadlineId === deadline.id,
   );
+  if (tasks.length > 0) return { titles: titlesOf(tasks), areEssays: false };
+  const essays = student.essays.filter(
+    (essay) => essay.status !== "FINAL" && essay.deadlineId === deadline.id,
+  );
+  return { titles: titlesOf(essays), areEssays: true };
 }

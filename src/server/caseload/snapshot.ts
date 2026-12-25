@@ -12,6 +12,17 @@ export const snapshotInclude = {
   tasks: { orderBy: [{ dueOn: "asc" }, { id: "asc" }] },
   deadlines: { orderBy: [{ dueOn: "asc" }, { id: "asc" }] },
   sessions: { orderBy: { startsAt: "desc" } },
+  // Not the drafts themselves: the list never shows them.
+  essays: {
+    select: {
+      id: true,
+      title: true,
+      status: true,
+      receivedOn: true,
+      deadlineId: true,
+    },
+    orderBy: { id: "asc" },
+  },
   reviews: { orderBy: { weekOf: "desc" }, take: 1 },
 } satisfies Prisma.StudentInclude;
 
@@ -48,6 +59,13 @@ export function toSnapshot(row: StudentRow, today: IsoDate): StudentSnapshot {
       kind: session.kind,
       status: session.status,
       day: todayIn(COUNSELOR_TIME_ZONE, session.startsAt),
+    })),
+    essays: row.essays.map((essay) => ({
+      id: essay.id,
+      title: essay.title,
+      status: essay.status,
+      receivedOn: essay.receivedOn && toIsoDate(essay.receivedOn),
+      deadlineId: essay.deadlineId,
     })),
     snooze: review?.snoozedUntil
       ? { until: toIsoDate(review.snoozedUntil), seenFlags: review.seenFlags }

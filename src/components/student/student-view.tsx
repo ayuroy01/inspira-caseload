@@ -4,6 +4,7 @@ import { readySummary } from "@/components/application/summary";
 import { buttonLook } from "@/components/ui/button";
 import { Reasons } from "@/components/week/reasons";
 import { AddTaskButton } from "@/components/week/add-task-button";
+import { stepHref } from "@/components/week/step-href";
 import { TaskList } from "@/components/week/task-list";
 import type { StudentDetail } from "@/server/caseload/student-detail";
 import { About } from "./about";
@@ -24,8 +25,8 @@ export function StudentView({
   const steps = flags.map((flag) => flag.nextStep);
   const booking = steps.find((step) => step.action === "book-session");
   // The most pressing reason decides which button stands out.
-  const bookFirst = steps[0]?.action !== "open-student";
-  const onThisPage = steps.find((step) => step.action === "open-student");
+  const bookFirst = !steps[0] || !stepHref(steps[0], student.id);
+  const toOpen = steps.find((step) => stepHref(step, student.id));
 
   const topBorder = TOP_BORDERS[student.priority.group];
 
@@ -58,13 +59,13 @@ export function StudentView({
               <p>Nothing right now.</p>
             )}
             <div className="mt-4 flex flex-wrap gap-2">
-              {onThisPage && (
-                <a
-                  href={`#${onThisPage.section}`}
+              {toOpen && (
+                <Link
+                  href={stepHref(toOpen, student.id) ?? ""}
                   className={buttonLook(bookFirst ? "secondary" : "primary")}
                 >
-                  {onThisPage.label}
-                </a>
+                  {toOpen.label}
+                </Link>
               )}
               <BookButton
                 look={bookFirst ? "primary" : "secondary"}

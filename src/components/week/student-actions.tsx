@@ -12,6 +12,7 @@ import { BookSessionForm } from "./book-session-form";
 import { NoteForm } from "./note-form";
 import { reviewAction } from "./review-requests";
 import { SnoozeForm } from "./snooze-form";
+import { stepHref } from "./step-href";
 import { TaskList } from "./task-list";
 
 type View = "menu" | "book" | "tasks" | "add-task" | "note" | "snooze";
@@ -32,7 +33,7 @@ export function StudentActions({
   /** Only one button on screen is filled, so the rest are outlined. */
   isFilled?: boolean;
 }) {
-  const { run, isBusy, error } = useAction();
+  const { run, isBusy } = useAction();
   const [view, setView] = useState<View | null>(null);
   const close = () => setView(null);
   const step = student.flags[0]?.nextStep;
@@ -91,7 +92,7 @@ export function StudentActions({
       )}
 
       {view && (
-        <Sheet title={sheetTitle(view, student)} onClose={close} error={error}>
+        <Sheet title={sheetTitle(view, student)} onClose={close}>
           {view === "menu" && (
             <div className="flex flex-col gap-2">
               <Menu onChoose={setView} studentId={student.id} />
@@ -151,12 +152,10 @@ function NextStepButton({
   studentId: string;
   onOpen: (view: View) => void;
 }) {
-  if (step.action === "open-student") {
+  const href = stepHref(step, studentId);
+  if (href) {
     return (
-      <Link
-        href={`/students/${studentId}#${step.section}`}
-        className={buttonLook(look)}
-      >
+      <Link href={href} className={buttonLook(look)}>
         {step.label}
       </Link>
     );

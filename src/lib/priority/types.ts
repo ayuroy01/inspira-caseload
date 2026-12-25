@@ -1,6 +1,7 @@
 import type {
   ApplicantType,
   DeadlineKind,
+  EssayStatus,
   SessionKind,
   SessionStatus,
   Stage,
@@ -21,6 +22,7 @@ export type StudentSnapshot = {
   tasks: SnapshotTask[];
   deadlines: SnapshotDeadline[];
   sessions: SnapshotSession[];
+  essays: SnapshotEssay[];
   snooze: { until: IsoDate; seenFlags: string[] } | null;
 };
 
@@ -47,12 +49,22 @@ export type SnapshotSession = {
   day: IsoDate;
 };
 
+export type SnapshotEssay = {
+  id: string;
+  title: string;
+  status: EssayStatus;
+  /** When a draft that still has to be read arrived. */
+  receivedOn: IsoDate | null;
+  deadlineId: string | null;
+};
+
 /** `now`: needs you this week. `soon`: keep an eye on it. */
 export type FlagLevel = "now" | "soon";
 
 export type NextStep =
   | { label: string; action: "book-session"; sessionKind: SessionKind }
   | { label: string; action: "update-tasks" }
+  | { label: string; action: "open-application" }
   | {
       label: string;
       action: "open-student";

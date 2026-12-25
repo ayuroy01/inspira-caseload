@@ -4,6 +4,7 @@ import { resolveFact } from "@/lib/facts/resolve";
 import type { FactRecord, FactSource, ResolvedFact } from "@/lib/facts/types";
 import type {
   SnapshotDeadline,
+  SnapshotEssay,
   SnapshotSession,
   SnapshotTask,
   StudentSnapshot,
@@ -42,6 +43,7 @@ export function student(
     tasks: [],
     deadlines: [],
     sessions: [session(-5), session(10, { status: "SCHEDULED" })],
+    essays: [],
     snooze: null,
     ...changes,
     facts: resolveAll(facts),
@@ -75,6 +77,25 @@ export function deadline(
     ...changes,
   };
 }
+
+export function essay(changes: Partial<SnapshotEssay> = {}): SnapshotEssay {
+  return {
+    id: id("essay"),
+    title: "Personal essay",
+    status: "DRAFTING",
+    receivedOn: null,
+    deadlineId: null,
+    ...changes,
+  };
+}
+
+/** A draft that arrived this many days ago and hasn't been read. */
+export const waitingEssay = (days: number, title?: string) =>
+  essay({
+    status: "TO_REVIEW",
+    receivedOn: inDays(-days),
+    ...(title && { title }),
+  });
 
 export function session(
   day: number,

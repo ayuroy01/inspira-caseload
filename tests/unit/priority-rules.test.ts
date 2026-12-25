@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   deadlineAtRisk,
+  draftsWaiting,
   goneQuiet,
   interviewWithoutPractice,
   lateTasks,
@@ -11,11 +12,13 @@ import {
 import type { Rule, StudentSnapshot } from "@/lib/priority/types";
 import {
   deadline,
+  essay,
   inDays,
   session,
   student,
   task,
   TODAY,
+  waitingEssay,
 } from "../helpers/student";
 
 const level = (rule: Rule, snapshot: StudentSnapshot) =>
@@ -53,6 +56,25 @@ describe("deadline at risk", () => {
   ])("with nothing unfinished, due in %i days: %s", (due, expected) => {
     const snapshot = student({ deadlines: [deadline(due)] });
     expect(level(deadlineAtRisk, snapshot)).toBe(expected);
+  });
+
+  it("counts an unfinished essay as work, and leads to it", () => {
+    const secondary = deadline(6);
+    const about = { title: "Duke: why us", deadlineId: secondary.id };
+    const withEssay = (status: "DRAFTING" | "FINAL") =>
+      student({
+        deadlines: [secondary],
+        essays: [essay({ ...about, status })],
+      });
+    const [flag] = deadlineAtRisk(withEssay("DRAFTING"), TODAY);
+    expect(flag).toMatchObject({
+      level: "now",
+      nextStep: { action: "open-application" },
+    });
+    expect(reason(deadlineAtRisk, withEssay("DRAFTING"))).toContain(
+      "Not finished: Duke: why us.",
+    );
+    expect(level(deadlineAtRisk, withEssay("FINAL"))).toBe("soon");
   });
 
   it("ignores finished deadlines", () => {
@@ -265,5 +287,35 @@ describe("records", () => {
     expect(reason(missingBasics, twoGaps)).toBe(
       "Not enough on file to judge. Missing target degree and application year.",
     );
+  });
+});
+
+describe("drafts waiting for the counselor", () => {
+  it.each([
+    [6, "none"],
+    [7, "soon"],
+    [13, "soon"],
+    [14, "now"],
+  ])("after %i days: %s", (days, expected) => {
+    const snapshot = student({ essays: [waitingEssay(days)] });
+    expect(level(draftsWaiting, snapshot)).toBe(expected);
+  });
+
+  it("names the one that has waited longest and counts the others", () => {
+    const snapshot = student({
+      essays: [
+        waitingEssay(8, "Duke: why us"),
+        waitingEssay(10),
+        waitingEssay(1, "Emory: why us"),
+      ],
+    });
+    expect(reason(draftsWaiting, snapshot)).toBe(
+      "Personal essay: waiting 10 days for you to read it. 1 other draft waiting too.",
+    );
+  });
+
+  it("isn't about drafts the student still has", () => {
+    const essays = [essay(), essay({ status: "FINAL" })];
+    expect(level(draftsWaiting, student({ essays }))).toBe("none");
   });
 });

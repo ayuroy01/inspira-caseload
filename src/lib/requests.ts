@@ -1,9 +1,10 @@
 import { z } from "zod";
 import {
+  ActivityKind,
+  ApplicationStep,
   EssayKind,
   EssayStatus,
   SessionKind,
-  TaskKind,
 } from "@/generated/prisma/enums";
 import {
   MAX_ACTIVITY_LENGTH,
@@ -47,8 +48,6 @@ export const updateSessionSchema = z.strictObject({
 });
 
 export const addTaskSchema = z.strictObject({
-  /** Lets the application checklist find it again. */
-  kind: z.enum(TaskKind).default("OTHER"),
   title: z
     .string()
     .trim()
@@ -111,9 +110,14 @@ export const saveEssaySchema = z.strictObject({
   status: z.enum(EssayStatus),
   draft: longText("the draft", MAX_DRAFT_LENGTH),
   feedback: longText("the feedback", MAX_FEEDBACK_LENGTH),
+  /** When a draft that still has to be read arrived. */
+  receivedOn: isoDate.nullable(),
+  /** The deadline it's written for, if it has one. */
+  deadlineId: z.string().max(100).nullable(),
 });
 
 export const saveActivitySchema = z.strictObject({
+  kind: z.enum(ActivityKind),
   title: shortTitle,
   /** Null when nobody has said yet. */
   hours: z
@@ -125,6 +129,12 @@ export const saveActivitySchema = z.strictObject({
   description: longText("the description", MAX_ACTIVITY_LENGTH),
   isMostMeaningful: z.boolean(),
   meaning: longText("the reason", MAX_ACTIVITY_LENGTH),
+  feedback: longText("the feedback", MAX_FEEDBACK_LENGTH),
+});
+
+export const updateStepSchema = z.strictObject({
+  step: z.enum(ApplicationStep),
+  isDone: z.boolean(),
 });
 
 export const listStudentsSchema = z.object({
@@ -137,9 +147,10 @@ export const listStudentsSchema = z.object({
 
 export type BookSession = z.infer<typeof bookSessionSchema>;
 export type UpdateSession = z.infer<typeof updateSessionSchema>;
-export type AddTask = z.input<typeof addTaskSchema>;
+export type AddTask = z.infer<typeof addTaskSchema>;
 export type UpdateTask = z.infer<typeof updateTaskSchema>;
 export type SaveReview = z.infer<typeof saveReviewSchema>;
 export type SaveEssay = z.infer<typeof saveEssaySchema>;
+export type UpdateStep = z.infer<typeof updateStepSchema>;
 export type SaveActivity = z.infer<typeof saveActivitySchema>;
 export type ListStudents = z.infer<typeof listStudentsSchema>;
