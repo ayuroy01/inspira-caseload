@@ -270,7 +270,7 @@ Code: [`src/app/api`](../src/app/api), with the shared wrapper in
 | Kind     | Tests | What they cover                                                         |
 | -------- | ----- | ----------------------------------------------------------------------- |
 | Unit     | 150   | Each rule at its exact cutoff, reading messy text, dates and time zones |
-| Database | 30    | Saving, undoing, and refusing what shouldn't be saved                   |
+| Database | 31    | Saving, undoing, and refusing what shouldn't be saved                   |
 | Browser  | 74    | The real app on a desktop and a phone, including accessibility          |
 
 Cutoffs are tested on both sides. If a rule changes at 7 days, there's a test for

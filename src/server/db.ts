@@ -25,5 +25,9 @@ export function createDb(connectionString: string): PrismaClient {
     query_timeout: 10_000,
   });
   attachDatabasePool(pool);
-  return new PrismaClient({ adapter: new PrismaPg(pool) });
+  return new PrismaClient({
+    adapter: new PrismaPg(pool),
+    // A sleeping database takes longer to wake than the usual 2 seconds.
+    transactionOptions: { maxWait: 10_000, timeout: 10_000 },
+  });
 }
