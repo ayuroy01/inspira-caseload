@@ -6,6 +6,7 @@ import type {
   SessionStatus,
   Stage,
   TargetDegree,
+  TaskKind,
 } from "@/generated/prisma/enums";
 import type { IsoDate } from "@/lib/dates";
 import type { FactField, ResolvedFact } from "@/lib/facts/types";
@@ -28,6 +29,7 @@ export type StudentSnapshot = {
 
 export type SnapshotTask = {
   id: string;
+  kind: TaskKind;
   title: string;
   dueOn: IsoDate | null;
   isDone: boolean;

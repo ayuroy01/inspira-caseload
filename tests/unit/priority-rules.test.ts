@@ -9,7 +9,11 @@ import {
   missingBasics,
   recordsDisagree,
 } from "@/lib/priority/rules";
-import type { Rule, StudentSnapshot } from "@/lib/priority/types";
+import type {
+  Rule,
+  SnapshotEssay,
+  StudentSnapshot,
+} from "@/lib/priority/types";
 import {
   deadline,
   essay,
@@ -72,9 +76,37 @@ describe("deadline at risk", () => {
       nextStep: { action: "open-application" },
     });
     expect(reason(deadlineAtRisk, withEssay("DRAFTING"))).toContain(
-      "Not finished: Duke: why us.",
+      "Not finished: 1 essay with the student.",
     );
     expect(level(deadlineAtRisk, withEssay("FINAL"))).toBe("soon");
+  });
+
+  it("trusts the essays over a task about them, and says whose turn it is", () => {
+    const secondary = deadline(6);
+    const about = { deadlineId: secondary.id };
+    const tasks = [
+      task(-3, { ...about, kind: "SECONDARY_ESSAY", title: "Duke essays" }),
+      task(4, { ...about, title: "Pay the fee" }),
+    ];
+    const withEssays = (...essays: SnapshotEssay[]) =>
+      student({ deadlines: [secondary], tasks, essays });
+
+    expect(reason(deadlineAtRisk, withEssays())).toContain(
+      "Not finished: Duke essays and Pay the fee.",
+    );
+    const waiting = { ...waitingEssay(1), ...about };
+    const snapshot = withEssays(essay(about), essay(about), waiting);
+    expect(reason(deadlineAtRisk, snapshot)).toContain(
+      "Not finished: Pay the fee, 2 essays with the student and 1 draft for you to read.",
+    );
+    expect(deadlineAtRisk(snapshot, TODAY)[0]?.nextStep).toEqual({
+      label: "Read the draft",
+      action: "open-application",
+    });
+    const final = withEssays(essay({ ...about, status: "FINAL" }));
+    expect(reason(deadlineAtRisk, final)).toContain(
+      "Not finished: Pay the fee.",
+    );
   });
 
   it("ignores finished deadlines", () => {
@@ -238,7 +270,7 @@ describe("MCAT plan", () => {
   it("asks for a date when there is no score and no plan", () => {
     expect(level(mcatPlan, noScore())).toBe("soon");
     expect(reason(mcatPlan, noScore("sometime in spring"))).toBe(
-      'No MCAT score or test date yet. Applications open around May 28, 2027. They said "sometime in spring".',
+      'No MCAT score or test date yet. Applications can go in from around May 28, 2027. They said "sometime in spring".',
     );
   });
 
@@ -312,6 +344,18 @@ describe("drafts waiting for the counselor", () => {
     expect(reason(draftsWaiting, snapshot)).toBe(
       "Personal essay: waiting 10 days for you to read it. 1 other draft waiting too.",
     );
+  });
+
+  it("doesn't repeat a draft its deadline already names", () => {
+    const soon = deadline(5);
+    const far = deadline(60);
+    const waiting = (deadlineId: string) =>
+      student({
+        deadlines: [soon, far],
+        essays: [{ ...waitingEssay(9), deadlineId }],
+      });
+    expect(level(draftsWaiting, waiting(soon.id))).toBe("none");
+    expect(level(draftsWaiting, waiting(far.id))).toBe("soon");
   });
 
   it("isn't about drafts the student still has", () => {

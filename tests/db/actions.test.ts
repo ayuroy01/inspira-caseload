@@ -138,6 +138,35 @@ describe("reviews", () => {
     expect((await find("priya-raman")).snoozedUntil).toBeNull();
   });
 
+  it("puts a student back on the list when a snooze ends early", async () => {
+    const until = addDays(TODAY, 7);
+    const review = { note: "On holiday", snoozedUntil: until };
+    await saveReview(db, "liam-osullivan", review, TODAY);
+    expect((await find("liam-osullivan")).isReviewed).toBe(true);
+
+    await db.deadline.create({
+      data: {
+        studentId: "liam-osullivan",
+        kind: "INTERVIEW",
+        title: "Surprise interview",
+        dueOn: new Date("2026-12-30"),
+      },
+    });
+    expect(await find("liam-osullivan")).toMatchObject({
+      group: "now",
+      snoozedUntil: null,
+      isReviewed: false,
+      review: { note: "On holiday" },
+    });
+
+    // Looking at them again counts, and the old snooze doesn't come back.
+    await saveReview(db, "liam-osullivan", {}, TODAY);
+    expect(await find("liam-osullivan")).toMatchObject({
+      isReviewed: true,
+      review: { note: "On holiday", snoozedUntil: null },
+    });
+  });
+
   it("keeps a running snooze when next week's note is added", async () => {
     const until = "2027-01-08";
     await saveReview(db, "priya-raman", { snoozedUntil: until }, TODAY);

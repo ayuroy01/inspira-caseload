@@ -23,14 +23,19 @@ export type CaseloadEntry = {
   movedUpBySeveral: boolean;
   /** Set only while the snooze is in force. */
   snoozedUntil: IsoDate | null;
-  /** This week's review, if done. */
+  /** This week's note and snooze, if there are any. */
   review: { note: string | null; snoozedUntil: IsoDate | null } | null;
+  /** False again when something urgent ended the snooze early. */
+  isReviewed: boolean;
   lastSession: string;
   lastSessionDay: IsoDate | null;
   nextSession: string | null;
   /** The nearest one still open, even if its day has passed. */
   nextDeadline: { title: string; when: string } | null;
   openTasks: OpenTask[];
+  draftsToRead: number;
+  /** What was written down the last time they met. */
+  lastNote: string | null;
 };
 
 export type OpenTask = {
@@ -57,7 +62,11 @@ export async function getCaseload(
   return ranked.map(({ row, student, priority }) => {
     const lastDay = lastSessionDay(student);
     const review = row.reviews[0];
-    const isThisWeek = review && toIsoDate(review.weekOf) === mondayOf(today);
+    const isThisWeek =
+      review !== undefined && toIsoDate(review.weekOf) === mondayOf(today);
+    const snoozedUntil = review?.snoozedUntil && toIsoDate(review.snoozedUntil);
+    const snoozeEndedEarly =
+      Boolean(snoozedUntil && snoozedUntil > today) && !priority.isSnoozed;
     return {
       id: row.id,
       name: student.name,
@@ -70,11 +79,9 @@ export async function getCaseload(
       movedUpBySeveral: priority.movedUpBySeveral,
       snoozedUntil: priority.isSnoozed ? (student.snooze?.until ?? null) : null,
       review: isThisWeek
-        ? {
-            note: review.note,
-            snoozedUntil: review.snoozedUntil && toIsoDate(review.snoozedUntil),
-          }
+        ? { note: review.note, snoozedUntil: snoozedUntil ?? null }
         : null,
+      isReviewed: isThisWeek && !snoozeEndedEarly,
       lastSession: lastDay
         ? `Last session ${relativeDay(lastDay, today)}`
         : "No sessions yet",
@@ -82,6 +89,12 @@ export async function getCaseload(
       nextSession: nextSessionLabel(row, now),
       nextDeadline: nextDeadline(row, today),
       openTasks: openTasks(row, today),
+      draftsToRead: row.essays.filter(({ status }) => status === "TO_REVIEW")
+        .length,
+      // Sessions come newest first.
+      lastNote:
+        row.sessions.find(({ status }) => status === "COMPLETED")?.notes ??
+        null,
     };
   });
 }

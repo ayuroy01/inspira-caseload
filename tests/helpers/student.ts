@@ -56,6 +56,7 @@ export function task(
 ): SnapshotTask {
   return {
     id: id("task"),
+    kind: "OTHER",
     title: "Essay",
     dueOn: due === null ? null : inDays(due),
     isDone: false,

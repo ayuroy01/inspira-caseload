@@ -42,6 +42,7 @@ export function toSnapshot(row: StudentRow, today: IsoDate): StudentSnapshot {
     facts: resolveFacts(row.facts, today),
     tasks: row.tasks.map((task) => ({
       id: task.id,
+      kind: task.kind,
       title: task.title,
       dueOn: task.dueOn && toIsoDate(task.dueOn),
       isDone: task.completedAt !== null,
@@ -73,7 +74,7 @@ export function toSnapshot(row: StudentRow, today: IsoDate): StudentSnapshot {
   };
 }
 
-export function displayName(row: {
+function displayName(row: {
   firstName: string;
   preferredName: string | null;
   lastName: string;

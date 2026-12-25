@@ -19,11 +19,14 @@ function entry(
     movedUpBySeveral: false,
     snoozedUntil: null,
     review: null,
+    isReviewed: false,
     lastSession: "",
     lastSessionDay: null,
     nextSession: null,
     nextDeadline: null,
     openTasks: [],
+    draftsToRead: 0,
+    lastNote: null,
     ...changes,
   };
 }

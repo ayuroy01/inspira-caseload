@@ -161,14 +161,14 @@ export async function saveReview(
   });
   if (!row) throw notFound("student");
 
-  const { flags, group } = prioritize(toSnapshot(row, today), today);
+  const { flags, group, isSnoozed } = prioritize(toSnapshot(row, today), today);
   const previous = row.reviews[0];
   const snooze =
     snoozedUntil === undefined
-      ? // Keep a snooze that started in an earlier week.
-        {
-          snoozedUntil: previous?.snoozedUntil,
-          seenFlags: previous?.seenFlags ?? [],
+      ? {
+          // Keeps a snooze that's still running. One that ended is over.
+          snoozedUntil: isSnoozed ? previous?.snoozedUntil : null,
+          seenFlags: isSnoozed ? previous?.seenFlags : [],
         }
       : {
           snoozedUntil: snoozedUntil && fromIsoDate(snoozedUntil),
