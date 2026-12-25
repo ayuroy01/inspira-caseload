@@ -56,7 +56,7 @@ test.describe("list and panel", () => {
           )
           .map((element) => element.textContent),
       );
-    expect(filled).toEqual(["See what's missing"]);
+    expect(filled).toEqual(["Read the draft"]);
   });
 
   test("an open sheet stays when the screen gets narrow", async ({ page }) => {
@@ -123,6 +123,43 @@ test.describe("in dark mode", () => {
     const { violations } = await new AxeBuilder({ page }).analyze();
     expect(violations).toEqual([]);
   });
+});
+
+test("a very long word never pushes a page sideways", async ({ page }) => {
+  const post = (path: string, data: object) =>
+    page.request.post(`/api/students/${path}`, { data });
+  const word = "x".repeat(120);
+  // Late, so it's the first thing the card says about him.
+  const task = await post("liam-osullivan/tasks", { title: word, dueOn: null });
+  const { data } = (await task.json()) as { data: { id: string } };
+  await page.request.patch(`/api/tasks/${data.id}`, {
+    data: { dueOn: "2020-01-01" },
+  });
+  await post("liam-osullivan/activities", {
+    kind: "OTHER",
+    title: word,
+    hours: 1,
+    description: word,
+    isMostMeaningful: false,
+    meaning: "",
+    feedback: word,
+  });
+  for (const path of [
+    "/",
+    "/students?search=liam",
+    "/students/liam-osullivan",
+    "/students/liam-osullivan/application",
+  ]) {
+    await page.goto(path);
+    await expect(page.getByText(word).first()).toBeAttached();
+    for (const width of WIDTHS) {
+      await page.setViewportSize({ width, height: 900 });
+      const needed = await page.evaluate(
+        () => document.documentElement.scrollWidth,
+      );
+      expect(needed, `${path} at ${width}px`).toBeLessThanOrEqual(width);
+    }
+  }
 });
 
 for (const [name, path] of PAGES) {

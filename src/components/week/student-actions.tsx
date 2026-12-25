@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useAction } from "@/components/ui/action-provider";
-import { Button, buttonLook } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
+import { buttonLook } from "@/components/ui/button-look";
 import { Sheet } from "@/components/ui/sheet";
 import type { NextStep } from "@/lib/priority/types";
 import type { CaseloadEntry } from "@/server/caseload/caseload";
@@ -92,7 +93,11 @@ export function StudentActions({
       )}
 
       {view && (
-        <Sheet title={sheetTitle(view, student)} onClose={close}>
+        <Sheet
+          title={sheetTitle(view, student)}
+          onClose={close}
+          asksBeforeClosing={view === "note"}
+        >
           {view === "menu" && (
             <div className="flex flex-col gap-2">
               <Menu onChoose={setView} studentId={student.id} />

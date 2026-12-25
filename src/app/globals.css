@@ -99,9 +99,9 @@
       border-radius: 1.25rem;
     }
 
-    /* Room to read a page of writing. */
+    /* Room to read a page of writing, with the comments beside it. */
     .sheet-wide {
-      width: 44rem;
+      width: min(72rem, 94vw);
     }
   }
 }

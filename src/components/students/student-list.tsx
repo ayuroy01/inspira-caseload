@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { buttonLook } from "@/components/ui/button";
+import { buttonLook } from "@/components/ui/button-look";
 import type { ListStudents } from "@/lib/requests";
 import { countOf } from "@/lib/words";
 import type { listStudents } from "@/server/caseload/list-students";

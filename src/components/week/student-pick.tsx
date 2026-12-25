@@ -17,7 +17,7 @@ export function StudentPick({
         type="button"
         aria-current={isSelected ? "true" : undefined}
         onClick={onChoose}
-        className={`grid w-full grid-cols-[9rem_minmax(0,1fr)] items-center gap-x-4 px-4 py-2 text-left -outline-offset-3 not-aria-current:hover:bg-page aria-current:bg-brand-tint aria-current:shadow-[inset_5px_0_0_var(--color-brand)] xl:grid-cols-[11rem_minmax(0,1fr)] 2xl:grid-cols-[11rem_minmax(0,1fr)_10rem] ${isNow ? "min-h-13" : "min-h-11"}`}
+        className={`grid w-full wrap-anywhere grid-cols-[9rem_minmax(0,1fr)] items-center gap-x-4 px-4 py-2 text-left -outline-offset-3 not-aria-current:hover:bg-page aria-current:bg-brand-tint aria-current:shadow-[inset_5px_0_0_var(--color-brand)] xl:grid-cols-[11rem_minmax(0,1fr)] 2xl:grid-cols-[11rem_minmax(0,1fr)_10rem] ${isNow ? "min-h-13" : "min-h-11"}`}
       >
         <span className={isNow ? "font-bold" : ""}>{student.name}</span>{" "}
         <span className={isNow ? "font-semibold text-now" : ""}>

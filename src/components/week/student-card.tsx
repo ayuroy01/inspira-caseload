@@ -18,7 +18,7 @@ export function StudentCard({
     <li
       className={`rounded-lg bg-card p-4 sm:flex sm:gap-6 sm:p-5 ${isFirst && isNow ? "border-2 border-now" : "border border-line"}`}
     >
-      <div className="relative min-w-0 grow">
+      <div className="relative min-w-0 grow wrap-anywhere">
         <h3 className="text-lg font-semibold">
           <Link
             href={`/students/${student.id}`}

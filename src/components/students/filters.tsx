@@ -9,6 +9,8 @@ export function Filters({ query }: { query: ListStudents }) {
     <form
       action="/students"
       role="search"
+      // Or going back shows the new choices above the old results.
+      autoComplete="off"
       className="mt-4 space-y-3 lg:flex lg:items-end lg:gap-3 lg:space-y-0 lg:rounded-lg lg:border lg:border-line lg:bg-card lg:p-4"
     >
       <div className="lg:min-w-0 lg:grow">

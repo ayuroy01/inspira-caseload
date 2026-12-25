@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useEffect,
   useId,
   useLayoutEffect,
   useRef,
@@ -11,7 +12,6 @@ import { createPortal } from "react-dom";
 import { useAction } from "./action-provider";
 import { Button } from "./button";
 
-const focus = (element: HTMLElement | null) => element?.focus();
 const scrollTo = (element: HTMLElement | null) =>
   element?.scrollIntoView({ block: "nearest" });
 
@@ -33,9 +33,11 @@ export function Sheet({
   asksBeforeClosing?: boolean;
   children: ReactNode;
 }) {
-  const { error, clearError } = useAction();
+  const { error, clearError, isBusy } = useAction();
   const ref = useRef<HTMLDialogElement>(null);
   const hasChanges = useRef(false);
+  const pressedOutside = useRef(false);
+  const keepEditing = useRef<HTMLButtonElement>(null);
   const [isAsking, setIsAsking] = useState(false);
   const titleId = useId();
 
@@ -45,12 +47,30 @@ export function Sheet({
     // What went wrong in an earlier sheet has nothing to do with this one.
     clearError();
     dialog?.showModal();
-    return () => dialog?.close();
+    return () => {
+      dialog?.close();
+      clearError();
+    };
   }, [clearError]);
 
+  // Reloading or closing the tab would lose the writing just the same.
+  useEffect(() => {
+    if (!asksBeforeClosing) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      if (hasChanges.current) event.preventDefault();
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [asksBeforeClosing]);
+
   function close() {
-    if (asksBeforeClosing && hasChanges.current) setIsAsking(true);
-    else ref.current?.close();
+    if (!asksBeforeClosing || !hasChanges.current) {
+      ref.current?.close();
+    } else if (!isBusy) {
+      setIsAsking(true);
+      // Already on screen when someone tries to close it a second time.
+      keepEditing.current?.focus();
+    }
   }
 
   // Placed on <body>, so hiding the part of the page that opened it (turning
@@ -69,8 +89,18 @@ export function Sheet({
         event.preventDefault();
         close();
       }}
+      // Browsers let a second Escape through whatever onCancel says.
+      onKeyDown={(event) => {
+        if (event.key !== "Escape") return;
+        event.preventDefault();
+        close();
+      }}
+      // Selecting text and letting go outside isn't a click outside.
+      onMouseDown={(event) => {
+        pressedOutside.current = event.target === ref.current;
+      }}
       onClick={(event) => {
-        if (event.target === ref.current) close();
+        if (event.target === ref.current && pressedOutside.current) close();
       }}
     >
       <div
@@ -98,7 +128,11 @@ export function Sheet({
           <div role="alert" className="mt-3 rounded-lg bg-soon-tint p-4">
             <p className="font-medium">Close without saving your changes?</p>
             <div className="mt-3 flex flex-wrap gap-2">
-              <Button ref={focus} onClick={() => setIsAsking(false)}>
+              <Button
+                ref={keepEditing}
+                autoFocus
+                onClick={() => setIsAsking(false)}
+              >
                 Keep editing
               </Button>
               <Button onClick={() => ref.current?.close()}>

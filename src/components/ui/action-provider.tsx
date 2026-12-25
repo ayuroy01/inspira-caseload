@@ -14,22 +14,27 @@ import {
 import { send, type ApiRequest } from "@/lib/send";
 
 export type Action = {
-  request: ApiRequest;
-  /** What to say when it worked, such as "Marked as reviewed." */
-  done: string;
-  /** How to reverse it. Gets the endpoint's answer, for ids of new records. */
-  undo?: (data: unknown) => ApiRequest;
+  /** Several are sent one after the other. */
+  request: ApiRequest | ApiRequest[];
+  /**
+   * What to say when it worked, such as "Marked as reviewed.", and how to
+   * reverse it. Both can use the endpoint's answer, for ids of new records.
+   */
+  done: string | ((data: unknown) => string);
+  undo?: (data: unknown) => ApiRequest | ApiRequest[];
 };
 
 type Message = {
   text: string;
   isError: boolean;
-  undo?: ApiRequest;
+  undo?: ApiRequest | ApiRequest[];
 };
 
 type ActionContext = {
   /** Saves a change, refreshes the page and offers undo. True if it worked. */
   run: (action: Action) => Promise<boolean>;
+  /** Shows a message without saving anything. */
+  say: (text: string) => void;
   isBusy: boolean;
   /** What went wrong last time, until the next try. */
   error: string | null;
@@ -57,13 +62,22 @@ export function ActionProvider({ children }: { children: ReactNode }) {
     async ({ request, done, undo }: Action) => {
       setIsSending(true);
       setMessage(null);
-      const result = await send(request);
-      setIsSending(false);
-      if (!result.ok) {
-        setMessage({ text: result.message, isError: true });
-        return false;
+      let data: unknown;
+      for (const next of [request].flat()) {
+        const result = await send(next);
+        if (!result.ok) {
+          setIsSending(false);
+          setMessage({ text: result.message, isError: true });
+          return false;
+        }
+        data = result.data;
       }
-      setMessage({ text: done, isError: false, undo: undo?.(result.data) });
+      setIsSending(false);
+      setMessage({
+        text: typeof done === "string" ? done : done(data),
+        isError: false,
+        undo: undo?.(data),
+      });
       startRefresh(() => router.refresh());
       return true;
     },
@@ -76,6 +90,10 @@ export function ActionProvider({ children }: { children: ReactNode }) {
     return () => clearTimeout(timer);
   }, [message]);
 
+  const say = useCallback(
+    (text: string) => setMessage({ text, isError: false }),
+    [],
+  );
   const clearError = useCallback(
     () => setMessage((current) => (current?.isError ? null : current)),
     [],
@@ -83,8 +101,8 @@ export function ActionProvider({ children }: { children: ReactNode }) {
 
   const error = message?.isError ? message.text : null;
   const context = useMemo(
-    () => ({ run, isBusy, error, clearError }),
-    [run, isBusy, error, clearError],
+    () => ({ run, say, isBusy, error, clearError }),
+    [run, say, isBusy, error, clearError],
   );
 
   return (

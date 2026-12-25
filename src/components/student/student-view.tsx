@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { readySummary } from "@/components/application/summary";
-import { buttonLook } from "@/components/ui/button";
+import { buttonLook } from "@/components/ui/button-look";
 import { Reasons } from "@/components/week/reasons";
 import { AddTaskButton } from "@/components/week/add-task-button";
 import { stepHref } from "@/components/week/step-href";
@@ -32,7 +32,7 @@ export function StudentView({
 
   return (
     // Three columns from xl: who and why stays put while the rest scrolls.
-    <div className="break-words xl:grid xl:grid-cols-[22rem_minmax(0,1fr)_minmax(0,1fr)] xl:items-start xl:gap-6">
+    <div className="wrap-anywhere xl:grid xl:grid-cols-[22rem_minmax(0,1fr)_minmax(0,1fr)] xl:items-start xl:gap-6">
       <div className="xl:sticky xl:top-18 xl:-m-1 xl:max-h-[calc(100dvh-5rem)] xl:overflow-y-auto xl:p-1">
         <Link
           href="/"
